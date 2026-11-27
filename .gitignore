@@ -1,0 +1,11 @@
+# Game data and everything derived from it stays local
+/Destruction Derby 2/
+/build/
+*.bin
+*.cue
+*.bmp
+*.png
+dd2recomp.log
+missing_entries.txt
+__pycache__/
+*.pyc
