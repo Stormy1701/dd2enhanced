@@ -208,8 +208,6 @@ the game's own value rescaled by a hook); `mph` restores the original.
 
 ![Red Pike arena: redrawn start lights](docs/screenshots/arena_start.jpg)
 
-![Destruction Derby in an arena](docs/screenshots/arena.jpg)
-
 ---
 
 ## Controls and controllers
