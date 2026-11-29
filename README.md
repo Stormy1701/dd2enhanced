@@ -20,8 +20,25 @@ optional quality-of-life changes. All of it can be set from a launcher or from a
 
 ---
 
+## What's new in 0.1.1
+
+- **AI catch-up** (experimental, on by default): Wrecking Racing races stay close. Computer
+  drivers well ahead of you ease off and those well behind push harder, building up the longer
+  the gap lasts. *Mild* or *Strong* in the in-game menu; Stock Car races are unchanged.
+- **AI pit stops** (experimental, on by default): on Pine Hills, Chalk Canyon, S.C.A. Motorplex
+  and Black Sail Valley, a computer driver whose damage arrow starts flashing pulls into the pits,
+  stops at the box, is repaired and rejoins the race, once a race.
+- **Your pit stop at speed**: entering the pit lane fast no longer drives you straight through
+  without stopping.
+- Both new options are in the launcher's **Game** tab and the in-game settings menu.
+
+Full notes: [docs/release-notes/v0.1.1.md](docs/release-notes/v0.1.1.md).
+
+---
+
 ## Contents
 
+- [What's new in 0.1.1](#whats-new-in-011)
 - [Installing](#installing)
 - [The launcher](#the-launcher)
 - [Enhancements at a glance](#enhancements-at-a-glance)
@@ -71,8 +88,9 @@ plays) all work.
 
 - **Game:** the disc check reads the `.cue` sheet and confirms every track file it lists is
   present. **Play** stays disabled until the image is complete. Also here: controller type
-  (NeGcon analogue or digital pad), skip the intro movie, show the launcher at startup, and
-  **Edit controls...** for the key and button bindings.
+  (NeGcon analogue or digital pad), skip the intro movie, show the launcher at startup,
+  **Edit controls...** for the key and button bindings, and the experimental **AI catch-up** and
+  **AI pit stops** (both on by default).
 - **Video:** internal resolution, window or borderless fullscreen, widescreen and the widescreen
   HUD layout, draw distance, geometry correction, texture smoothing, HD HUD, HD menu text and HD
   artwork.
@@ -114,6 +132,8 @@ be switched on or off on its own.*
 | | Xbox or PlayStation button prompts, following the pad you use | `prompts` |
 | | Look back while racing | `look_back` |
 | Gameplay | AI difficulty (Easy / Medium / Hard) | `ai_difficulty` |
+| | AI catch-up, Wrecking Racing (Off / Mild / Strong, experimental) | `catch_up` |
+| | AI pit stops (experimental) | `ai_pits` |
 | | Automatic pit-stop repair | `auto_repair` |
 | | Championship autosave | `autosave` |
 | | Speed in km/h or mph | `speed_units` |
@@ -258,8 +278,25 @@ These are changed from the in-game settings menu (and in `dd2recomp.ini`):
 - **AI difficulty** (`ai_difficulty=0/1/2`): *Medium* is the game's own. *Easy* scales the
   computer drivers' throttle to 80% (about 12% slower over a race). *Hard* raises it to 110% with
   20% more grip (about 5% faster; their own corner speeds cap the rest).
+- **AI catch-up** (`catch_up=0/1/2`, experimental): keeps Wrecking Racing races close. A computer driver ahead of you
+  eases off the throttle, one behind pushes harder (more throttle and more grip). The effect grows
+  with the gap, and a car that stays away from you keeps building it up until it is back near you,
+  so a steady gap still closes. *Mild*: starts about a second away, up to 20% either way, full
+  after 20 seconds away. *Strong*: starts under half a second away, up to 35% either way, full
+  after 10 seconds away. It works on top of the AI difficulty and applies to Wrecking Racing only:
+  Stock Car races and the destruction derby arenas keep the game's own pace. *Off* is the game's
+  own behaviour.
+- **AI pit stops** (`ai_pits=1`, experimental): on the four tracks with a pit lane (Pine Hills, Chalk Canyon,
+  S.C.A. Motorplex and Black Sail Valley), a computer driver pulls into the pits once one of its
+  damage arrows would be flashing (a blown radiator at the front, or any other part about to
+  go), stops at the box for about four seconds, comes out fully repaired and rejoins the race.
+  Each car stops at most once a race, never before lap 2 or on the last lap, and only one car is
+  in the pit lane at a time. *Off* is the game's own behaviour (only you can pit).
 - **Pit stop repair** (`auto_repair=1`): driving into the pits repairs every damage zone at once
-  and leaves straight away, instead of the repair menu.
+  and leaves straight away, instead of the repair menu. As in the original game, Wrecking Racing
+  allows one pit stop a race and Stock Car any number. The game starts your stop from markers in
+  the pit lane that a fast car could skip, driving straight through; the recomp now catches that
+  and starts the stop anyway.
 - **Autosave** (`autosave=1`): after each championship race, once the results have settled, the
   progress is written to the memory card as the game's own save file *AUTOSAVE*. Load it with the
   game's Memory Card Manager. The card is backed up to `card1.mcd.bak` on the first autosave of
@@ -321,6 +358,8 @@ build folder or a portable copy) gets a link to the release page instead.
 | `[game]` | `disc` | | Path of the `.cue` file |
 | | `skip_intro` | 0 | 1 = skip the intro movie |
 | | `ai_difficulty` | 1 | 0 Easy, 1 Medium (the game's own), 2 Hard |
+| | `catch_up` | 1 | Experimental AI catch-up in Wrecking Racing: 0 Off (the game's own), 1 Mild, 2 Strong |
+| | `ai_pits` | 1 | Experimental: computer drivers with a flashing damage arrow make one pit stop per race |
 | | `auto_repair` | 0 | 1 = a pit stop repairs the whole car at once |
 | | `autosave` | 1 | Championship progress saved after each race |
 | | `speed_units` | kph | `kph` or `mph` |

@@ -182,9 +182,69 @@ Overlay bases were solved by matching `jal` targets to function prologues.
 
 * `0x80026750` AI controls: throttle +0x88 scaled per difficulty (the raw
   value is put back before the next call so it never compounds); grip +0x90
-  scaled once per race for Hard.
+  scaled for Hard, the same way. Catch-up scales both again by the car's gap
+  to the player: progress = lap (record +0x0C) * lap length + distance into
+  the lap (record +0x0A, restarts at the line; the lap length is the largest
+  distance seen, ~280 on Pine Hills; ~26 units a second at racing speed).
+  A per-car hold builds up while a car stays outside the dead zone, so a
+  steady gap still closes. Skipped in arenas (track type `0x80079BE4` >= 8)
+  and attract mode.
 * `0x80019BF0` pit menu: with auto repair, every zone repaired in full, then
   `0x80019B64` leaves the pit.
+* AI pit stops (in `hook_ai_controls`): track sections (`*0x80079A5C`, linked
+  by +0x18 next): +4 kind (1 road, 8 fork with the branch at +0x20, 9 merge),
+  +5 cross-section points, +6 event (dispatched for every car by `0x8004820C`
+  through `0x80070F84`; 3 pit zone, 4 zone end, 5 pit box, all player-only:
+  each handler returns for car != 0), +0x12 index (a pit lane's sections reuse
+  the indices of the road beside them, so the AI's per-section script still
+  works there), +0x14 first point in the strip at `*0x80079B64` (s32 x, y, z;
+  world = point * 4096), +0x16 distance (64 per section). Per car, 44 bytes
+  at `0x80084280` (+0 section, +4 previous, +8 index, +0x0C the AI's target
+  line across the road, clamped at the edge, +0x16 lane 0..3, +0x17 section
+  changed), +0x1C previous section. The computer drivers always keep to the
+  road at a fork. Writing the lane's first section into +0 every frame the car
+  is over the fork puts it in the pit lane (the game moves it back while it is
+  still inside the fork); done from where it is, it is shoved through the
+  lane's wall (~570 damage), so the car is steered there first (car +0x84
+  replaced after the AI's update; negative = turning towards z+ while
+  travelling x-, Pine Hills).
+  Pit lanes (practice track select order 0..6): Pine Hills fork 214, the lane
+  is the branch (60 sections, box 241); Chalk Canyon fork 508, S.C.A.
+  Motorplex 339 and Black Sail Valley 296, where the lane is the fork's own
+  next section and the road the branch (box 538 / 389 / 335). Caprio County,
+  Liberty City and Ultimate Destruction have none (their forks are other
+  routes). Section points are not the road's edges (the road runs past them
+  on Chalk Canyon, a wall stands inside them on Motorplex) and a few sections
+  (kind 4 on Motorplex) have skewed cross lines; the steering is a pure
+  pursuit of aim points carried back from the lane entry one section at a
+  time (projected onto each cross line, skewed ones skipped, kept at the
+  pit-side edge; the point ahead never further out than the current
+  section's aim, or it cuts into the wall where the road widens), so bends
+  and point order don't matter. The approach starts 12 sections out, more
+  for a fast car (Motorplex: 600-750 into a bend), with hard braking to 330;
+  the switch accepts up to 1800 off the lane's centre (no wall there yet). Laps per track type
+  = first s16 of the 6-byte entries at `0x80070D34` (10 on Pine Hills); the
+  third s16 is the sections per lap (280, 604, ...).
+* The player's pit stop: events 3 (pit zone `0x8007970C`, only if the car
+  faces along the lane), 5 (box: `0x80079714` = 1, `0x8007971C` = 0,
+  countdown `0x80079720` = 5, unless pitted `0x80079718`, set by the pit
+  exit `0x80019B64`) and 4 (lane end: zone cleared, pitted cleared if
+  `0x80079748` == 1: Stock Car; it is 0 in Wrecking Racing, set by the
+  Race Mode menu when the race starts, so Wrecking Racing allows one stop a
+  race) each run only on the frame the car is counted entering
+  that section (track-state +0x17). A fast car can cross a section in one
+  frame, skip an event and drive straight through the pits; every frame in
+  the lane the recomp does what a skipped event would have done
+  (`player_pit_tick`). `DD2_PLAYERPIT_TEST=n` pretends the player reached the
+  box with both events missed (n player updates in).
+* Race mode `0x80079748` (s32, the first of the saved halfword globals): 0
+  Wrecking Racing, 1 Stock Car, written when the race starts (Race Mode
+  screen: Wrecking Racing / Stock Car / Destruction Derby). AI catch-up runs
+  only at 0.
+* Damage arrows (`0x8001AC6C(car)`): six zones, front left / right +0xF0 /
+  +0xF8, sides +0x114 / +0x100, rear +0x10C / +0x104; each arrow fades green
+  -> yellow at 1842 -> red at 3684, flashes from 3684 (faster towards 4096)
+  and goes dark at 4096. The computer drivers pit from 3684 (`ai_pits`).
 * `0x8003CAC8` player controls: +0x88 scaled by the trigger travel
   (analogue throttle / brake).
 * `0x80024E90` (existing object draw hook): a car's far object is swapped for
@@ -485,7 +545,14 @@ The original body is emitted as `<func>_orig`; the hook wraps it.
 * `DD2_MENU_TEST=F[,ROW[,CONFIRM]]`: screenshot of the in-game settings menu
   at frame F (`menu_test.bmp`). `DD2_FBLOG=1` logs the rumble signal,
   `DD2_ASLOG=1` the autosave state, `DD2_AI_TUNE=thr,grip` overrides the
-  Easy / Hard AI factors.
+  Easy / Hard AI factors. `DD2_CU_TUNE=level[,dead,full,slow,push]` sets the
+  catch-up level and gaps (the headless build reads no ini), `DD2_CU_BIAS=n`
+  counts the player n units further on, `DD2_CULOG=1` logs the field spread.
+  `DD2_PITTEST=car` sends that car into the pits on its first lap,
+  `DD2_PIT_TUNE=zone,lead,seconds` sets the pit rules, `DD2_PITLOG=1`
+  traces each stop. Headless practice on another track: `start@200,right@1150,
+  right@1250,cross@1350`, then `right` once per track (Track Select), `cross`,
+  `right`, `down`, `down`, `cross` (Go), with `--unlock-tracks`.
 * `DD2_FAKE_NEGCON=F,I,II` (headless): report a NeGcon (the script's buttons
   drive it), with the I / II travel fixed from frame F.
 * Watch build (`-DRT_WATCH`): `DD2_WATCH=lo:hi` write watchpoints,

@@ -32,14 +32,19 @@ struct Row {
 int vib_step() { return std::clamp((g_cfg.vibration + 12) / 25, 0, 4); }
 
 std::vector<Row> rows() {
-    static int vib, diff, prompts;
+    static int vib, diff, cu, prompts;
     vib = vib_step();
     diff = g_cfg.ai_difficulty;
+    cu = g_cfg.catch_up;
     prompts = g_cfg.prompts;
     return {
         {"Resume", "Back to the game.", {}, nullptr, nullptr},
         {"AI Difficulty", "How hard the computer drivers push. Medium is the game's own setting.",
          {"Easy", "Medium", "Hard"}, &diff, nullptr},
+        {"AI Catch-Up", "Wrecking Racing: drivers far ahead of you ease off, drivers far behind push harder. Experimental.",
+         {"Off", "Mild", "Strong"}, &cu, nullptr},
+        {"AI Pit Stops", "Computer drivers with a flashing damage arrow pull into the pits once a race to be repaired. Experimental.",
+         {"Off", "On"}, nullptr, &g_cfg.ai_pits},
         {"Pit Stop Repair", "Automatic: driving into the pits repairs every part of the car at once.",
          {"Manual", "Automatic"}, nullptr, &g_cfg.auto_repair},
         {"Autosave", "Championship progress is saved to the memory card (file AUTOSAVE) after each race.",
@@ -60,13 +65,15 @@ std::vector<Row> rows() {
 void apply(int row, int value) {
     switch (row) {
     case 1: g_cfg.ai_difficulty = value; break;
-    case 2: g_cfg.auto_repair = value != 0; break;
-    case 3: g_cfg.autosave = value != 0; break;
-    case 4: g_cfg.speed_kph = value != 0; break;
-    case 5: g_cfg.full_detail_cars = value != 0; break;
-    case 6: g_cfg.vibration = value * 25; break;
-    case 7: g_cfg.trigger_effects = value != 0; break;
-    case 8: g_cfg.prompts = value; break;
+    case 2: g_cfg.catch_up = value; break;
+    case 3: g_cfg.ai_pits = value != 0; break;
+    case 4: g_cfg.auto_repair = value != 0; break;
+    case 5: g_cfg.autosave = value != 0; break;
+    case 6: g_cfg.speed_kph = value != 0; break;
+    case 7: g_cfg.full_detail_cars = value != 0; break;
+    case 8: g_cfg.vibration = value * 25; break;
+    case 9: g_cfg.trigger_effects = value != 0; break;
+    case 10: g_cfg.prompts = value; break;
     }
     dirty = true;
 }

@@ -51,7 +51,7 @@ constexpr float CARD_X = 24, CARD_R = W - 24, LABEL_X = 48, CTRL_X = 404, CTRL_R
 constexpr float BAR_Y = H - 120, PILL_T = H - 102, PILL_B = H - 68, PLAY_T = H - 58, PLAY_B = H - 12;
 
 enum Id {
-    ID_NONE, ID_TAB0, ID_TAB1, ID_TAB2, ID_BROWSE, ID_FIND, ID_CONTROLLER, ID_SKIP_INTRO, ID_SHOW, ID_EDIT_CONTROLS,
+    ID_NONE, ID_TAB0, ID_TAB1, ID_TAB2, ID_BROWSE, ID_FIND, ID_CONTROLLER, ID_SKIP_INTRO, ID_SHOW, ID_EDIT_CONTROLS, ID_CATCH_UP, ID_AI_PITS,
     ID_RES, ID_DISPLAY, ID_WIDESCREEN, ID_HUD, ID_DRAW, ID_PGXP, ID_FILTER, ID_HUD_STYLE, ID_MENU_HD, ID_MENU_ART,
     ID_CHECK, ID_INSTALL, ID_AUTOCHECK, ID_OPEN_FOLDER, ID_OPEN_INI, ID_ABOUT, ID_PROJECT, ID_PLAY,
 };
@@ -361,6 +361,10 @@ bool save() {
     if (d < 3) set("video", "draw_distance", d == 0 ? "1.0" : d == 1 ? "2.0" : "4.0");
     set("input", "controller", val(ID_CONTROLLER) == 1 ? "digital" : "negcon");
     set("launcher", "show", b(val(ID_SHOW)));
+    // catch-up: on keeps the level chosen in the in-game menu (Mild if none)
+    int cu = std::clamp(config_int("game.catch_up", 1), 0, 2);
+    set("game", "catch_up", std::to_string(val(ID_CATCH_UP) ? (cu ? cu : 1) : 0));
+    set("game", "ai_pits", b(val(ID_AI_PITS)));
     set("update", "check", b(val(ID_AUTOCHECK)));
     return true;
 }
@@ -520,6 +524,14 @@ void build() {
                    config_int("launcher.show", 1) != 0);
     y = row_button(PG_GAME, y, ID_EDIT_CONTROLS, L"Controls", L"Bindings are in dd2recomp.ini, [input]",
                    L"Edit controls...");
+    y = card_end(y);
+    y = card(PG_GAME, y, L"AI DRIVERS (EXPERIMENTAL)");
+    y = row_toggle(PG_GAME, y, ID_CATCH_UP, L"AI catch-up (experimental)",
+                   L"Wrecking Racing only: leaders ease off, back markers push",
+                   config_int("game.catch_up", 1) != 0);
+    y = row_toggle(PG_GAME, y, ID_AI_PITS, L"AI pit stops (experimental)",
+                   L"Cars with a flashing damage arrow pit once a race",
+                   config_int("game.ai_pits", 1) != 0);
     card_end(y);
 
     // ---- Video

@@ -29,6 +29,8 @@ const char* kDefaultIni = R"INI(; Destruction Derby 2 recomp settings
 disc=
 skip_intro=0             ; 1 = skip the intro FMV
 ai_difficulty=1          ; computer drivers: 0 easy, 1 medium (the game's own), 2 hard
+catch_up=1               ; experimental AI catch-up (Wrecking Racing): 0 off (the game's own), 1 mild, 2 strong
+ai_pits=1                ; experimental: computer drivers with a flashing damage arrow make one pit stop per race
 auto_repair=0            ; 1 = a pit stop repairs the whole car at once
 autosave=1               ; 1 = championship progress saved to the memory card (file AUTOSAVE) after each race
 speed_units=kph          ; race HUD speed: kph or mph (the game's own)
@@ -256,6 +258,8 @@ disc=
     g_cfg.skip_fmv = getf("game.skip_intro", 0) != 0;
     g_cfg.unlock_all_tracks = getf("dev.unlock_all_tracks", 0) != 0;
     g_cfg.ai_difficulty = std::clamp((int)getf("game.ai_difficulty", 1), 0, 2);
+    g_cfg.catch_up = std::clamp((int)getf("game.catch_up", 1), 0, 2);
+    g_cfg.ai_pits = getf("game.ai_pits", 1) != 0;
     g_cfg.auto_repair = getf("game.auto_repair", 0) != 0;
     g_cfg.autosave = getf("game.autosave", 1) != 0;
     g_cfg.speed_kph = get("game.speed_units", "kph") != "mph";
@@ -272,6 +276,8 @@ void config_save_features(const std::string& path) {
     bool config_set(const std::string&, const std::string&, const std::string&, const std::string&);
     auto b = [](bool v) { return std::string(v ? "1" : "0"); };
     config_set(path, "game", "ai_difficulty", std::to_string(g_cfg.ai_difficulty));
+    config_set(path, "game", "catch_up", std::to_string(g_cfg.catch_up));
+    config_set(path, "game", "ai_pits", b(g_cfg.ai_pits));
     config_set(path, "game", "auto_repair", b(g_cfg.auto_repair));
     config_set(path, "game", "autosave", b(g_cfg.autosave));
     config_set(path, "game", "speed_units", g_cfg.speed_kph ? "kph" : "mph");

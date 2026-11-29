@@ -147,6 +147,8 @@ struct HostConfig {
     bool unlock_all_tracks = false;   // dev: every race + bonus track selectable
     // gameplay / controller features (in-game settings menu, [game] and [input])
     int ai_difficulty = 1;        // 0 easy, 1 medium (the game's own), 2 hard
+    int catch_up = 1;             // AI catch-up (rubber band): 0 off (the game's own), 1 mild, 2 strong
+    bool ai_pits = true;          // computer drivers make one pit stop per race when damaged
     bool auto_repair = false;     // pit stop repairs every zone at once
     bool autosave = true;         // championship progress written to the memory card
     bool full_detail_cars = true; // opponents' cars use the near model at every distance
