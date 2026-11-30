@@ -32,6 +32,7 @@ const char* app_version();
 std::string update_repo();                                  // "owner/name" (ini [update] repo= or built in)
 bool version_newer(const std::string& a, const std::string& b);  // a > b
 bool app_is_installed();                                    // run from a copy the installer put there
+bool managed_by_recomplauncher();                           // started by RecompLauncher (RECOMPLAUNCHER=1), which updates it
 // Blocking: asks GitHub for the latest release of `repo`.
 UpdateInfo update_check(const std::string& repo);
 // Blocking: downloads the installer to `dest` and checks size and digest.
