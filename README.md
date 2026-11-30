@@ -1,5 +1,7 @@
 # Destruction Derby 2 — Recompiled
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 **DD2 Enhanced** is a native Windows version of *Destruction Derby 2* (PlayStation, 1996), made
 by statically recompiling the game's original MIPS code to C. The game runs at 1440p and up, in
 true widescreen, with corrected geometry, the whole track drawn to the horizon, a redrawn HD
@@ -72,6 +74,12 @@ Full notes: [docs/release-notes/v0.1.1.md](docs/release-notes/v0.1.1.md).
 
 **Requirements:** Windows 10 or 11, 64-bit, and a graphics card with a Direct3D 11 driver.
 A controller is recommended; keyboard works too.
+
+**With [RecompLauncher](https://recomplauncher.com):** install it from there, drop in your `.cue`
+file when it asks, and press Play. The launcher checks the disc, keeps the most-used settings on the
+game's page and installs new releases itself. It uses the portable
+`dd2recomp-<version>-Windows-x64.zip` from each release, and keeps the settings, saves,
+screenshots and log in the game's `recompdata` folder.
 
 ---
 
@@ -327,6 +335,9 @@ starts again. Your settings, saves and screenshots are kept.
 Running a newer setup by hand does the same. A copy that wasn't installed with the setup (a
 build folder or a portable copy) gets a link to the release page instead.
 
+Started from RecompLauncher (`RECOMPLAUNCHER=1`), the game never checks for or installs updates
+itself: the System tab says RecompLauncher keeps it up to date.
+
 ---
 
 ## Keys and command line
@@ -343,6 +354,7 @@ build folder or a portable copy) gets a link to the release page instead.
 |---|---|
 | `--launcher` | Show the launcher even if it's turned off |
 | `--disc <file.cue>` | Start this disc image straight away (skips the launcher) |
+| `--data <folder>` | Keep the settings, saves, screenshots and log in this folder instead of the working directory (also taken from `RECOMPLAUNCHER_DATA`) |
 | `--skip-fmv` / `--play-fmv` | Skip or play the intro and ending movies |
 | `--no-widescreen`, `--no-pgxp`, `--no-filter`, `--no-full-track` | Turn an enhancement off for this run |
 | `--record-wav out.wav` | Write the audio output to a WAV file |
@@ -401,6 +413,9 @@ Everything lives in the install folder (by default `%LOCALAPPDATA%\Programs\DD2 
 | `dd2recomp.log` | Log of the last run |
 
 Updates and the uninstaller leave the settings, saves and screenshots alone.
+
+With `--data <folder>` (or under RecompLauncher, its `recompdata` folder) the ini, `saves\`,
+`screenshots\` and the log go there instead; the program and `hd\` stay where they are.
 
 ---
 
@@ -468,7 +483,9 @@ The version is `project(dd2recomp VERSION x.y.z)` in `CMakeLists.txt`; the updat
 `DD2_UPDATE_REPO` cache variable (`owner/name`, default `Stormy1701/dd2enhanced`).
 `tools/release.ps1` makes a clean Release build in `build/release`, stages it with
 `installer/README.txt` and the `hd` folder (`-NoHd` leaves it out) in `build/stage`, and
-compiles the Inno Setup 6 installer `build/dist/dd2recomp-<version>-setup.exe` (+ `.sha256`).
+compiles the Inno Setup 6 installer `build/dist/dd2recomp-<version>-setup.exe` (+ `.sha256`),
+and packs the same folder as `build/dist/dd2recomp-<version>-Windows-x64.zip`, with
+[`recomplauncher.json`](recomplauncher.json) at the top for RecompLauncher.
 `-Publish` creates the GitHub release `v<version>` with `gh` (`-Draft`, `-Notes file.md`). The
 icon is drawn by `tools/make_icon.py`.
 
