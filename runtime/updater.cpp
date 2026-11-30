@@ -327,6 +327,11 @@ bool version_newer(const std::string& a, const std::string& b) {
     return false;
 }
 
+bool managed_by_recomplauncher() {
+    const char* e = getenv("RECOMPLAUNCHER");
+    return e && strcmp(e, "1") == 0;
+}
+
 bool app_is_installed() {
     wchar_t buf[MAX_PATH];
     DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH);

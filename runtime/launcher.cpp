@@ -371,6 +371,7 @@ bool save() {
 
 // ------------------------------------------------------------------ updates
 void start_check() {
+    if (managed_by_recomplauncher()) return;  // RecompLauncher installs the updates
     if (ustate == U_CHECKING || ustate == U_DOWNLOADING) return;
     ustate = U_CHECKING;
     uerror.clear();
@@ -384,6 +385,7 @@ void start_check() {
 }
 
 void start_download() {
+    if (managed_by_recomplauncher()) return;
     if (ustate == U_DOWNLOADING || !uinfo.newer) return;
     if (!app_is_installed() || uinfo.asset_url.empty()) {
         // a copy that was not installed (a build folder, a portable copy):
@@ -605,6 +607,7 @@ void refresh_enabled() {
                  : ustate == U_DL_FAILED ? L"Try again"
                                          : L"Download and install";
     find(ID_CHECK)->enabled = ustate != U_CHECKING && ustate != U_DOWNLOADING;
+    if (managed_by_recomplauncher()) inst->enabled = find(ID_CHECK)->enabled = find(ID_AUTOCHECK)->enabled = false;
 }
 
 // ------------------------------------------------------------------ painting
@@ -700,6 +703,11 @@ void paint_update_box() {
     std::wstring head, line;
     UINT32 lc = C::TEXT;
     bool ok_mark = false;
+    if (managed_by_recomplauncher()) {
+        text(L"Installed: version " + utf8w(app_version()), f_bodyb, Rf(b.left, b.top + 8, tr, b.top + 30), C::LIT);
+        text(L"RecompLauncher keeps this up to date.", f_body, Rf(b.left, b.top + 32, tr, b.top + 74), C::TEXT, LEFT, true);
+        return;
+    }
     switch (ustate) {
     case U_IDLE:
         head = L"Installed: version " + utf8w(app_version());
@@ -1280,7 +1288,7 @@ bool run_launcher(const std::string& ini_path) {
     build();
     ShowWindow(wnd, SW_SHOW);
     SetTimer(wnd, 1, 33, nullptr);
-    if (config_int("update.check", 1)) start_check();
+    if (config_int("update.check", 1) && !managed_by_recomplauncher()) start_check();
 
     MSG m;
     while (GetMessage(&m, nullptr, 0, 0) > 0) {

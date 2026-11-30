@@ -1,0 +1,259 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Destruction Derby 2 - Recompiled",
+  "repo": "Stormy1701/dd2enhanced",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your disc image of the North American release, Destruction Derby 2 (USA, Canada), serial SCUS-94350: pick the .cue file, with its .bin tracks beside it.",
+      "formats": [{ "type": "file", "extensions": ["cue"] }],
+      "check": { "iso9660": "SCUS_943.50" }
+    }
+  ],
+  "start": {
+    "program": ["dd2recomp.exe"],
+    "args": ["--data", "{data}", "--disc", "{input:game}"]
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } }
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [{ "path": "{data}/dd2recomp.ini" }],
+      "game_path": "game/disc"
+    }
+  ],
+  "saves": ["{data}/saves", "{data}/dd2recomp.ini"],
+  "folders": {
+    "saves": [{ "path": "{data}/saves" }],
+    "screenshots": [{ "path": "{data}/screenshots" }],
+    "logs": [{ "path": "{data}" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Memory card", "help": "Your memory card, saves/card1.mcd: a raw .mcd that emulators read too.", "open": "saves" },
+    { "id": "screenshots", "label": "Screenshots", "help": "Pictures taken with F12.", "open": "screenshots" }
+  ],
+  "exit_codes": {
+    "2": "It couldn't find your disc image. Pick your .cue file again on the game's page."
+  },
+  "settings": [
+    {
+      "id": "resolution", "label": "Internal resolution", "group": "Video",
+      "help": "What the game draws at. Native is the PlayStation's own 320 x 240.",
+      "choices": [
+        { "label": "Native (320 x 240)", "set": { "video/render_width": "320", "video/render_height": "240" } },
+        { "label": "2x (640 x 480)", "set": { "video/render_width": "640", "video/render_height": "480" } },
+        { "label": "720p", "set": { "video/render_width": "1280", "video/render_height": "720" } },
+        { "label": "1080p", "set": { "video/render_width": "1920", "video/render_height": "1080" } },
+        { "label": "1440p", "set": { "video/render_width": "2560", "video/render_height": "1440" } },
+        { "label": "4K", "set": { "video/render_width": "3840", "video/render_height": "2160" } }
+      ],
+      "defaults": { "video/render_width": "2560", "video/render_height": "1440" }
+    },
+    {
+      "id": "display", "label": "Display mode", "group": "Video",
+      "help": "F11 switches while playing.",
+      "choices": [
+        { "label": "Window", "set": { "video/fullscreen": "0" } },
+        { "label": "Borderless fullscreen", "set": { "video/fullscreen": "1" } }
+      ],
+      "defaults": { "video/fullscreen": "0" }
+    },
+    {
+      "id": "widescreen", "label": "Widescreen (16:9)", "group": "Video",
+      "help": "A wider view of the track, not a stretched picture.",
+      "choices": [
+        { "label": "On", "set": { "video/widescreen": "1" } },
+        { "label": "Off (4:3)", "set": { "video/widescreen": "0" } }
+      ],
+      "defaults": { "video/widescreen": "1" }
+    },
+    {
+      "id": "hud", "label": "Widescreen HUD", "group": "Video",
+      "help": "Where the race HUD sits on a widescreen.",
+      "when": { "video/widescreen": "1" },
+      "choices": [
+        { "label": "4:3, centred", "set": { "video/hud": "1" } },
+        { "label": "Pulled to the edges", "set": { "video/hud": "2" } },
+        { "label": "Stretched", "set": { "video/hud": "0" } }
+      ],
+      "defaults": { "video/hud": "1" }
+    },
+    {
+      "id": "draw", "label": "Draw distance", "group": "Video",
+      "help": "Whole track draws everything to the horizon, with no pop-in.",
+      "choices": [
+        { "label": "Original (PS1)", "set": { "video/full_track": "0", "video/draw_distance": "1.0" } },
+        { "label": "Extended (2x)", "set": { "video/full_track": "0", "video/draw_distance": "2.0" } },
+        { "label": "Extended (4x)", "set": { "video/full_track": "0", "video/draw_distance": "4.0" } },
+        { "label": "Whole track", "set": { "video/full_track": "1" } }
+      ],
+      "defaults": { "video/full_track": "1", "video/draw_distance": "2.0" }
+    },
+    {
+      "id": "pgxp", "label": "Geometry correction", "group": "Video",
+      "help": "No wobbly polygons or swimming textures.",
+      "choices": [
+        { "label": "On", "set": { "video/pgxp": "1" } },
+        { "label": "Off (like the PS1)", "set": { "video/pgxp": "0" } }
+      ],
+      "defaults": { "video/pgxp": "1" }
+    },
+    {
+      "id": "filter", "label": "Textures", "group": "Video",
+      "help": "Smooth (bilinear) or the sharp PS1 texels on the 3D scenery.",
+      "choices": [
+        { "label": "Smooth", "set": { "video/texture_filter": "1" } },
+        { "label": "Sharp", "set": { "video/texture_filter": "0" } }
+      ],
+      "defaults": { "video/texture_filter": "1" }
+    },
+    {
+      "id": "cars", "label": "Opponent car detail", "group": "Video",
+      "help": "Full detail keeps every car's best model at any distance.",
+      "advanced": true,
+      "choices": [
+        { "label": "Full detail", "set": { "video/full_detail_cars": "1" } },
+        { "label": "The game's own", "set": { "video/full_detail_cars": "0" } }
+      ],
+      "defaults": { "video/full_detail_cars": "1" }
+    },
+    {
+      "id": "hud_style", "label": "Race HUD", "group": "HD presentation",
+      "help": "Redrawn at full resolution, or the original PS1 artwork.",
+      "choices": [
+        { "label": "HD", "set": { "video/hud_style": "1" } },
+        { "label": "Original", "set": { "video/hud_style": "0" } }
+      ],
+      "defaults": { "video/hud_style": "1" }
+    },
+    {
+      "id": "menu_style", "label": "Menu text", "group": "HD presentation",
+      "help": "Menu, results and race messages in an HD font, or the original one.",
+      "choices": [
+        { "label": "HD", "set": { "video/menu_style": "1" } },
+        { "label": "Original", "set": { "video/menu_style": "0" } }
+      ],
+      "defaults": { "video/menu_style": "1" }
+    },
+    {
+      "id": "menu_art", "label": "HD artwork", "group": "HD presentation",
+      "help": "Redrawn menu backgrounds, buttons, logos, loading screens and track cards.",
+      "choices": [
+        { "label": "On", "set": { "video/menu_art": "1" } },
+        { "label": "Off", "set": { "video/menu_art": "0" } }
+      ],
+      "defaults": { "video/menu_art": "1" }
+    },
+    {
+      "id": "hd_sky", "label": "HD sky", "group": "HD presentation",
+      "help": "An HD sky for each track in races. Needs HD artwork.",
+      "when": { "video/menu_art": "1" },
+      "choices": [
+        { "label": "On", "set": { "video/hd_sky": "1" } },
+        { "label": "Off", "set": { "video/hd_sky": "0" } }
+      ],
+      "defaults": { "video/hd_sky": "1" }
+    },
+    {
+      "id": "controller", "label": "Controller", "group": "Controls",
+      "help": "NeGcon gives analogue steering, throttle and brake. Digital pad is the original pad controls.",
+      "choices": [
+        { "label": "NeGcon (analogue)", "set": { "input/controller": "negcon" } },
+        { "label": "Digital pad", "set": { "input/controller": "digital" } }
+      ],
+      "defaults": { "input/controller": "negcon" }
+    },
+    {
+      "id": "prompts", "label": "Button prompts", "group": "Controls",
+      "help": "Auto follows the pad you used last.",
+      "choices": [
+        { "label": "Auto", "set": { "input/prompts": "auto" } },
+        { "label": "Xbox", "set": { "input/prompts": "xbox" } },
+        { "label": "PlayStation", "set": { "input/prompts": "playstation" } }
+      ],
+      "defaults": { "input/prompts": "auto" }
+    },
+    {
+      "id": "vibration", "label": "Vibration", "group": "Controls",
+      "help": "Rumble strength in percent. 0 turns it off.",
+      "slider": { "key": "input/vibration", "min": 0, "max": 100, "step": 10, "format": "%.0f" },
+      "defaults": { "input/vibration": "100" }
+    },
+    {
+      "id": "triggers", "label": "DualSense adaptive triggers", "group": "Controls",
+      "help": "Throttle and brake resistance, and a kick on impacts.",
+      "choices": [
+        { "label": "On", "set": { "input/trigger_effects": "1" } },
+        { "label": "Off", "set": { "input/trigger_effects": "0" } }
+      ],
+      "defaults": { "input/trigger_effects": "1" }
+    },
+    {
+      "id": "intro", "label": "Intro movie", "group": "Game",
+      "choices": [
+        { "label": "Play it", "set": { "game/skip_intro": "0" } },
+        { "label": "Skip it", "set": { "game/skip_intro": "1" } }
+      ],
+      "defaults": { "game/skip_intro": "0" }
+    },
+    {
+      "id": "ai_difficulty", "label": "AI difficulty", "group": "Game",
+      "help": "Medium is the game's own.",
+      "choices": [
+        { "label": "Easy", "set": { "game/ai_difficulty": "0" } },
+        { "label": "Medium", "set": { "game/ai_difficulty": "1" } },
+        { "label": "Hard", "set": { "game/ai_difficulty": "2" } }
+      ],
+      "defaults": { "game/ai_difficulty": "1" }
+    },
+    {
+      "id": "catch_up", "label": "AI catch-up (experimental)", "group": "Game",
+      "help": "Wrecking Racing only: drivers ahead of you ease off, those behind push harder.",
+      "choices": [
+        { "label": "Off", "set": { "game/catch_up": "0" } },
+        { "label": "Mild", "set": { "game/catch_up": "1" } },
+        { "label": "Strong", "set": { "game/catch_up": "2" } }
+      ],
+      "defaults": { "game/catch_up": "1" }
+    },
+    {
+      "id": "ai_pits", "label": "AI pit stops (experimental)", "group": "Game",
+      "help": "Computer drivers with a flashing damage arrow pit once a race.",
+      "choices": [
+        { "label": "On", "set": { "game/ai_pits": "1" } },
+        { "label": "Off", "set": { "game/ai_pits": "0" } }
+      ],
+      "defaults": { "game/ai_pits": "1" }
+    },
+    {
+      "id": "auto_repair", "label": "Pit stop repair", "group": "Game",
+      "help": "Automatic repairs the whole car at once instead of the repair menu.",
+      "choices": [
+        { "label": "Repair menu", "set": { "game/auto_repair": "0" } },
+        { "label": "Automatic", "set": { "game/auto_repair": "1" } }
+      ],
+      "defaults": { "game/auto_repair": "0" }
+    },
+    {
+      "id": "autosave", "label": "Championship autosave", "group": "Game",
+      "help": "Saves your progress to the memory card after each race.",
+      "choices": [
+        { "label": "On", "set": { "game/autosave": "1" } },
+        { "label": "Off", "set": { "game/autosave": "0" } }
+      ],
+      "defaults": { "game/autosave": "1" }
+    },
+    {
+      "id": "speed_units", "label": "Speed units", "group": "Game",
+      "choices": [
+        { "label": "km/h", "set": { "game/speed_units": "kph" } },
+        { "label": "mph", "set": { "game/speed_units": "mph" } }
+      ],
+      "defaults": { "game/speed_units": "kph" }
+    }
+  ]
+}

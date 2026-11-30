@@ -29,6 +29,7 @@ static void usage() {
             "  --dump-every N        headless: write frame/VRAM BMPs every N frames\n"
             "  --press LIST          headless: scripted input, e.g. start@300,cross@420+10\n"
             "  --log MASK            log channels (hex): 1 bios 2 cd 4 dma 8 irq 10 gpu 20 spu 40 mem 80 dispatch\n"
+            "  --data DIR            keep settings, saves, screenshots and the log in DIR\n"
             "  --no-widescreen --no-pgxp --no-filter\n");
 }
 
@@ -69,6 +70,21 @@ std::string find_disc() {
 }
 
 int main(int argc, char** argv) {
+    // One folder for everything the game writes (settings, saves, screenshots, the log),
+    // which are all relative to the working directory: --data DIR, or the folder
+    // RecompLauncher passes in RECOMPLAUNCHER_DATA. Without either, nothing changes.
+    {
+        std::string data;
+        if (const char* e = getenv("RECOMPLAUNCHER_DATA")) data = e;
+        for (int i = 1; i + 1 < argc; i++)
+            if (std::string(argv[i]) == "--data") data = argv[i + 1];
+        if (!data.empty()) {
+            std::error_code ec;
+            std::filesystem::create_directories(data, ec);
+            std::filesystem::current_path(data, ec);
+            if (ec) fprintf(stderr, "cannot use data folder %s: %s\n", data.c_str(), ec.message().c_str());
+        }
+    }
 #ifndef DD2_HEADLESS_ONLY
     config_load("dd2recomp.ini");
     // Settings launcher, unless the command line already says what to run.
@@ -100,6 +116,7 @@ int main(int argc, char** argv) {
         else if (a == "--log") g_log_mask = (uint32_t)std::stoul(next(), nullptr, 16);
         else if (a == "--no-widescreen") g_cfg.widescreen = false;
         else if (a == "--launcher" || a == "--no-launcher") {}
+        else if (a == "--data") next();  // used above
         else if (a == "--no-full-track") g_cfg.full_track = false;
         else if (a == "--unlock-tracks") g_cfg.unlock_all_tracks = true;
         else if (a == "--no-pgxp") g_cfg.pgxp = false;

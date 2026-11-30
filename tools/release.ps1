@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
   Builds a release: a clean Release build, the staged program folder, the
-  Inno Setup installer and its SHA-256, and (with -Publish) a GitHub release.
+  Inno Setup installer and its SHA-256, a portable Windows-x64 zip (with
+  recomplauncher.json, for RecompLauncher), and (with -Publish) a GitHub release.
 
 .DESCRIPTION
   The version is the one in CMakeLists.txt (project(... VERSION x.y.z)); bump
@@ -61,6 +62,7 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory $stage | Out-Null
 Copy-Item $exe $stage
 Copy-Item "$root\installer\README.txt" $stage
+Copy-Item "$root\recomplauncher.json" $stage   # RecompLauncher reads it from beside the exe
 if (-not $NoHd) {
     if (-not $HdDir) { $HdDir = "$root\build\bin\hd" }
     if (-not (Test-Path "$HdDir\*.png")) { throw "No hd artwork in $HdDir (make it with tools/hd_art.py, or pass -NoHd)" }
@@ -87,9 +89,25 @@ Write-Host ""
 Write-Host "Installer: $setup ($mb MB)" -ForegroundColor Green
 Write-Host "SHA-256:   $hash"
 
+# ---- portable zip (what RecompLauncher installs; recomplauncher.json at the top, next to the exe)
+$zip = "$dist\dd2recomp-$ver-Windows-x64.zip"
+if (Test-Path $zip) { Remove-Item -Force $zip }
+Step "Packing $zip"
+# entry by entry, with / in the paths (Compress-Archive in Windows PowerShell writes \)
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$za = [IO.Compression.ZipFile]::Open($zip, 'Create')
+try {
+    Get-ChildItem $stage -File -Recurse | ForEach-Object {
+        $name = $_.FullName.Substring($stage.Length + 1).Replace('\', '/')
+        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($za, $_.FullName, $name, 'Optimal') | Out-Null
+    }
+} finally { $za.Dispose() }
+$mb = [math]::Round((Get-Item $zip).Length / 1MB, 1)
+Write-Host "Zip:       $zip ($mb MB)" -ForegroundColor Green
+
 # ---- publish
 $tag = "v$ver"
-$args = @("release", "create", $tag, $setup, "$setup.sha256", "--repo", $Repo, "--title", "Destruction Derby 2 - Recompiled $ver")
+$args = @("release", "create", $tag, $setup, "$setup.sha256", $zip, "--repo", $Repo, "--title", "Destruction Derby 2 - Recompiled $ver")
 if ($Notes) { $args += @("--notes-file", $Notes) } else { $args += "--generate-notes" }
 if ($Draft) { $args += "--draft" }
 if ($Publish) {
