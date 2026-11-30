@@ -22,7 +22,16 @@ optional quality-of-life changes. All of it can be set from a launcher or from a
 
 ---
 
-## What's new in 0.1.1
+## What's new in 0.1.2
+
+- **RecompLauncher support**: install and play from [RecompLauncher](https://recomplauncher.com).
+  Drop in your `.cue`, and the most-used settings are on the game's page there. Releases now also
+  come as a portable `dd2recomp-<version>-Windows-x64.zip`.
+- **`--data <folder>`**: keeps the settings, saves, screenshots and log in one folder.
+
+Full notes: [docs/release-notes/v0.1.2.md](docs/release-notes/v0.1.2.md).
+
+### 0.1.1
 
 - **AI catch-up** (experimental, on by default): Wrecking Racing races stay close. Computer
   drivers well ahead of you ease off and those well behind push harder, building up the longer
@@ -40,7 +49,7 @@ Full notes: [docs/release-notes/v0.1.1.md](docs/release-notes/v0.1.1.md).
 
 ## Contents
 
-- [What's new in 0.1.1](#whats-new-in-011)
+- [What's new in 0.1.2](#whats-new-in-012)
 - [Installing](#installing)
 - [The launcher](#the-launcher)
 - [Enhancements at a glance](#enhancements-at-a-glance)

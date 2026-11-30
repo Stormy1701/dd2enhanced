@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(dd2recomp VERSION 0.1.1 LANGUAGES C CXX)
+project(dd2recomp VERSION 0.1.2 LANGUAGES C CXX)
 
 # Release version (also the installer's) and where the launcher looks for updates.
 set(DD2_VERSION_SUFFIX "" CACHE STRING "Appended to the version, e.g. -dev for local builds")
@@ -47,6 +47,10 @@ target_link_libraries(dd2recomp PRIVATE dd2gen)
 set(DD2_VERSION_FULL "${PROJECT_VERSION}${DD2_VERSION_SUFFIX}")
 configure_file(runtime/dd2version.h.in "${CMAKE_BINARY_DIR}/include/dd2version.h" @ONLY)
 target_include_directories(dd2recomp PRIVATE "${CMAKE_BINARY_DIR}/include")
+# The resource compiler writes no dependency file: rebuild the version resource when the header changes.
+if(WIN32 AND NOT DD2_HEADLESS_ONLY)
+  set_source_files_properties(runtime/dd2recomp.rc PROPERTIES OBJECT_DEPENDS "${CMAKE_BINARY_DIR}/include/dd2version.h")
+endif()
 if(DD2_HEADLESS_ONLY)
   target_compile_definitions(dd2recomp PRIVATE DD2_HEADLESS_ONLY=1)
 endif()
