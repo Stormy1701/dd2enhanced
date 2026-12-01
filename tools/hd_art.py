@@ -1466,6 +1466,15 @@ BUTTONS = {
     "e52b59d5": 'laptime', "6af1ba73": 'laptime',
     # Race Type (championship, practice) and the Destruction Derby race mode
     "4180caac": 'steering', "5c690d80": 'steering', "fad73084": 'tree', "b3e59a88": 'dd',
+    # pressed (dark) versions the game uploads only while the button is held:
+    # Race Mode stock car, Centre Screen, memory card load / save / delete,
+    # Controller previous option
+    "1d174942": 'flag', "f24aee7e": 'corners', "1eac8d2e": 'memcard', "3a167e97": 'memsave',
+    "e9ca9c4d": 'trash', "7d5427e1": 'left',
+    # Race Type practice / time trial / multiplayer (Wrecking Racing and Stock
+    # Car share them), Total Destruction, CD player stop / next track
+    "79269cb1": 'steering', "4490f445": 'stopwatch', "d587ea61": 'people', "0ddb5595": 'tree',
+    "020b14cf": 'stop', "ceaa6be6": 'next',
 }
 # Header icons drawn without a socket (32x32, transparent corners): a fixed
 # dome filling the tile instead of a socket fit.
