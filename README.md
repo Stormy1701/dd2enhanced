@@ -22,7 +22,16 @@ optional quality-of-life changes. All of it can be set from a launcher or from a
 
 ---
 
-## What's new in 0.1.3
+## What's new in 0.1.4
+
+- **Chalk Canyon sand**: the sand below Chalk Canyon's first jump could leave a car stuck for good
+  (computer drivers too). It now has enough grip to drive out; sand elsewhere is unchanged. Set
+  **Chalk Canyon sand** to *Original* in the launcher's **Game** tab or the in-game settings menu
+  for the game's own behaviour (`sand_grip=0`).
+
+Full notes: [docs/release-notes/v0.1.4.md](docs/release-notes/v0.1.4.md).
+
+### 0.1.3
 
 - **Multiplayer name entry**: Wrecking Racing and Stock Car multiplayer take turns for up to 10
   players. The prompt now says whose turn it is ("Enter your name player 2"), so pressing END no
@@ -65,7 +74,7 @@ Full notes: [docs/release-notes/v0.1.1.md](docs/release-notes/v0.1.1.md).
 
 ## Contents
 
-- [What's new in 0.1.3](#whats-new-in-013)
+- [What's new in 0.1.4](#whats-new-in-014)
 - [Installing](#installing)
 - [The launcher](#the-launcher)
 - [Enhancements at a glance](#enhancements-at-a-glance)
