@@ -1083,12 +1083,15 @@ def lr_pads(f):
 
 
 def corners(f):
-    """24x17 selection cursor: four cyan corner brackets with white tips."""
+    """24x17 selection cursor: four cyan corner brackets with white tips.
+    The original brackets fill only the top-left 16x16 of the image (the
+    name-entry keyboard squeezes it to its 16-texel key pitch), so these do
+    too; drawn across all 24x17 they reached over the neighbouring keys."""
     W, H = int(24 * f), int(17 * f)
     out = canvas(H, W)
     s, t = Shapes(24, 17, f), Shapes(24, 17, f)
     L = 3.4
-    for (x, y, dx, dy) in ((0.6, 0.6, 1, 1), (23.4, 0.6, -1, 1), (0.6, 16.4, 1, -1), (23.4, 16.4, -1, -1)):
+    for (x, y, dx, dy) in ((0.6, 0.6, 1, 1), (15.4, 0.6, -1, 1), (0.6, 15.4, 1, -1), (15.4, 15.4, -1, -1)):
         s.line([(x + dx * L, y + dy * 0.1), (x + dx * 0.1, y + dy * 0.1), (x + dx * 0.1, y + dy * L)], 1.35,
                round_caps=False)
         t.circle(x + dx * 0.5, y + dy * 0.5, 0.8)

@@ -309,7 +309,13 @@ Overlay bases were solved by matching `jal` targets to function prologues.
   drawn semi-transparent, mode 0) under the bracket cursor `e1a5e1cd`. Key
   centres x = 24 + 16 col, y ~ 10.4 + 17.4 row; DEL / END = columns 12 / 13
   of the last row. Its HD redraw (`keyboard()` in `hd_art.py`) is drawn with
-  its own alpha, not halved.
+  its own alpha, not halved. The grid is drawn at 0.75 width (192 px), and the
+  cursor too: its texture is 24x17 but the brackets fill only the top-left
+  16x16, one key pitch.
+* Name-entry routine `0x801CDCD0(mode, max)`: championship calls (1, 1),
+  Multiplayer (1, 10), hot-seat names one after another; a blank END ends
+  the list once `mode` names are in. Mode >= 2 numbers the prompt ("%s player
+  %d"); `hook_name_entry` passes 2 for Multiplayer, which mode 1 left unlabelled.
 
 ## Recompiler pitfalls found
 

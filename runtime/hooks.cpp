@@ -551,3 +551,15 @@ void hooks_vblank() {
     if (t != 7) mem_w32(TRACKS_OPEN, 7);
     if (b != 4) mem_w32(BONUS_OPEN, 4);
 }
+
+// Name entry (frontend 0x801CDCD0, (mode a0, max names a1)). Multiplayer (Race
+// Type 0x801D2C04) asks for up to 10 names in a row with mode 1, whose prompt
+// is a plain "Enter your name": after END the box empties for the next player
+// with nothing saying so, and it reads as the name being thrown away (a blank
+// END ends the list). Mode 2 is the game's own variant that adds the player
+// number, "Enter your name player N"; it also turns a blank name for player 1
+// into "Player 1" instead of ending the list there.
+extern "C" void hook_name_entry(CPU* c, RecompFunc orig) {
+    if (c->r[4] == 1 && (int32_t)c->r[5] > 1) c->r[4] = 2;
+    orig(c);
+}

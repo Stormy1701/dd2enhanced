@@ -81,9 +81,14 @@ def build_modules(root):
         0x8003FE3C: "hook_hud_speed",        # player's HUD speed (mph) -> 0x8009568C (gameplay.cpp: km/h)
     }
 
+    frontend = Module("frontend", blob("FRONTEND.BIN"), 0x801C4000, signature_len=8)
+    frontend.hooks = {
+        0x801CDCD0: "hook_name_entry",       # (mode, max names) name entry: number the multiplayer prompt
+    }
+
     mods = [
         main,
-        Module("frontend", blob("FRONTEND.BIN"), 0x801C4000, signature_len=8),
+        frontend,
         Module("results", blob("RESULTS.BIN"), 0x801C4000, signature_len=8),
         Module("general", blob("GENERAL.BIN"), 0x801E0000, signature_len=8),
         Module("intro", intro_img, intro_base, intro_pc),
