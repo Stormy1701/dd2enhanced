@@ -798,6 +798,70 @@ extern "C" void hook_hud_speed(CPU* c, RecompFunc orig) {
     mem_w16(HUD_SPEED, (uint16_t)(int16_t)(v >> 12));
 }
 
+// ---- Chalk Canyon sand ----------------------------------------------------------
+// Each car's ground record (pointer at 0x8008427C + car * 44, just before its
+// track record) holds the surface type in bits 1-2 of its first halfword. The
+// physics 0x8003CAE8(car) scales the tyre grip (+0x90) and the drive force by
+// [type] from the s32 tables at 0x80070CD0 / 0x80070CD8 (type 0 road: 4096 /
+// 4096, type 1 sand / mud: 1024 / 2048), and 0x8003E724(car) uses the grip
+// entry for the speed below which the car stops sliding. A car stuck in the
+// sand pit at Chalk Canyon's first jump barely moves; there the sand entries
+// are raised for the length of those two calls.
+namespace {
+constexpr uint32_t SURF_GRIP = 0x80070CD0, SURF_DRIVE = 0x80070CD8;
+constexpr uint32_t CAR_GROUND = 0x8008427C;
+int sand_type(uint32_t car) {
+    uint32_t g = mem_r32(CAR_GROUND + CAR_TRACK_SIZE * car);
+    if ((g & 0xFF000000) != 0x80000000) return -1;
+    return (mem_r16(g) >> 1) & 3;
+}
+int car_section(uint32_t car) {
+    uint32_t base = mem_r32(TRACK_SECTIONS), off = mem_r32(CAR_TRACK + CAR_TRACK_SIZE * car);
+    if ((base & 0xFF000000) != 0x80000000 || off >= 0x100000) return -1;
+    return sec_index(off);
+}
+
+void sand_log(uint32_t car) {
+    static int last[NCARS] = {};
+    static bool on = getenv("DD2_SANDLOG") != nullptr;
+    if (!on || car >= NCARS) return;
+    int t = sand_type(car), s = car_section(car);
+    int key = t * 100000 + s;
+    if (key == last[car]) return;
+    last[car] = key;
+    rt_log(0, "sand: track %d car %u surface %d section %d", (int)mem_r32(TRACK_TYPE), car, t, s);
+}
+
+constexpr int CHALK_CANYON = 2;                        // track type
+constexpr int PIT_FIRST = 195, PIT_LAST = 240;         // sections: the jump's landing and its sand
+int32_t sand_grip = 3072, sand_drive = 4096;          // the road's own: 4096, 4096
+
+// Runs `orig` with the sand entries raised when the car is in the sand pit.
+void with_sand_grip(CPU* c, RecompFunc orig) {
+    static bool tuned = false;
+    if (!tuned) {
+        tuned = true;
+        if (const char* e = getenv("DD2_SAND_TUNE")) sscanf(e, "%d,%d", &sand_grip, &sand_drive);
+    }
+    uint32_t car = c->r[4];
+    int s = car < NCARS && g_in_race && (int32_t)mem_r32(TRACK_TYPE) == CHALK_CANYON ? car_section(car) : -1;
+    if (!g_cfg.sand_grip || s < PIT_FIRST || s > PIT_LAST || sand_type(car) != 1) { orig(c); return; }
+    uint32_t g = mem_r32(SURF_GRIP + 4), d = mem_r32(SURF_DRIVE + 4);
+    mem_w32(SURF_GRIP + 4, (uint32_t)std::max<int32_t>((int32_t)g, sand_grip));
+    mem_w32(SURF_DRIVE + 4, (uint32_t)std::max<int32_t>((int32_t)d, sand_drive));
+    orig(c);
+    mem_w32(SURF_GRIP + 4, g);
+    mem_w32(SURF_DRIVE + 4, d);
+}
+}  // namespace
+
+extern "C" void hook_car_physics(CPU* c, RecompFunc orig) {
+    sand_log(c->r[4]);
+    with_sand_grip(c, orig);
+}
+
+extern "C" void hook_car_slide_stop(CPU* c, RecompFunc orig) { with_sand_grip(c, orig); }
+
 // ---- autosave ---------------------------------------------------------------
 // The game's "Save Game" builds a 0x3030 record (GENERAL 0x801E777C, 6520
 // bytes: championship, league, records, names) and the card writer (main

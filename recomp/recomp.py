@@ -78,7 +78,9 @@ def build_modules(root):
         0x80019BF0: "hook_pit_menu",         # (car) one frame of the pit-stop repair menu
         0x8003CAC8: "hook_player_controls",  # (player) pad -> steering / throttle of the player's car
         0x80019810: "hook_camera_update",    # (player) race camera for the frame (gameplay.cpp: look back)
-        0x8003FE3C: "hook_hud_speed",        # player's HUD speed (mph) -> 0x8009568C (gameplay.cpp: km/h)
+        0x8003CAE8: "hook_car_physics",      # (car) car physics: grip / drive by surface (gameplay.cpp: sand)
+        0x8003E724: "hook_car_slide_stop",   # (car) low-speed slide stop, by surface grip (gameplay.cpp: sand)
+        0x8003FE3C: "hook_hud_speed",       # player's HUD speed (mph) -> 0x8009568C (gameplay.cpp: km/h)
     }
 
     frontend = Module("frontend", blob("FRONTEND.BIN"), 0x801C4000, signature_len=8)

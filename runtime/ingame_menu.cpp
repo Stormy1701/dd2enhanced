@@ -47,6 +47,8 @@ std::vector<Row> rows() {
          {"Off", "On"}, nullptr, &g_cfg.ai_pits},
         {"Pit Stop Repair", "Automatic: driving into the pits repairs every part of the car at once.",
          {"Manual", "Automatic"}, nullptr, &g_cfg.auto_repair},
+        {"Chalk Canyon Sand", "Firmer: more grip in the sand at the first jump, so a car that lands in it can drive out.",
+         {"Original", "Firmer"}, nullptr, &g_cfg.sand_grip},
         {"Autosave", "Championship progress is saved to the memory card (file AUTOSAVE) after each race.",
          {"Off", "On"}, nullptr, &g_cfg.autosave},
         {"Speed Units", "Speed shown on the race HUD.", {"MPH", "KPH"}, nullptr, &g_cfg.speed_kph},
@@ -68,12 +70,13 @@ void apply(int row, int value) {
     case 2: g_cfg.catch_up = value; break;
     case 3: g_cfg.ai_pits = value != 0; break;
     case 4: g_cfg.auto_repair = value != 0; break;
-    case 5: g_cfg.autosave = value != 0; break;
-    case 6: g_cfg.speed_kph = value != 0; break;
-    case 7: g_cfg.full_detail_cars = value != 0; break;
-    case 8: g_cfg.vibration = value * 25; break;
-    case 9: g_cfg.trigger_effects = value != 0; break;
-    case 10: g_cfg.prompts = value; break;
+    case 5: g_cfg.sand_grip = value != 0; break;
+    case 6: g_cfg.autosave = value != 0; break;
+    case 7: g_cfg.speed_kph = value != 0; break;
+    case 8: g_cfg.full_detail_cars = value != 0; break;
+    case 9: g_cfg.vibration = value * 25; break;
+    case 10: g_cfg.trigger_effects = value != 0; break;
+    case 11: g_cfg.prompts = value; break;
     }
     dirty = true;
 }
@@ -187,7 +190,8 @@ void ingame_menu_build() {
     if (open_) {
         std::vector<Row> rs = rows();
         add(UiItem::RECT, 0, 0, (float)W, (float)H, 0, rgba(0, 0, 0, 150), rgba(0, 0, 0, 190));
-        float pw = std::min((float)W - 40 * u, 1000 * u), rowh = 56 * u;
+        float pw = std::min((float)W - 40 * u, 1000 * u);
+        float rowh = std::min(56 * u, (H - 330 * u) / rs.size());   // 14 rows still fit at 16:9
         float ph = 150 * u + rowh * rs.size() + 150 * u;
         float px = (W - pw) * 0.5f, py = (H - ph) * 0.5f;
         add(UiItem::RRECT, px + 8 * u, py + 10 * u, px + pw + 8 * u, py + ph + 10 * u, 22 * u, rgba(0, 0, 0, 120), rgba(0, 0, 0, 120));

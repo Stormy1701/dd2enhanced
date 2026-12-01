@@ -161,6 +161,7 @@ struct HostConfig {
     int catch_up = 1;             // AI catch-up (rubber band): 0 off (the game's own), 1 mild, 2 strong
     bool ai_pits = true;          // computer drivers make one pit stop per race when damaged
     bool auto_repair = false;     // pit stop repairs every zone at once
+    bool sand_grip = true;        // Chalk Canyon: more grip in the sand pit at the first jump
     bool autosave = true;         // championship progress written to the memory card
     bool full_detail_cars = true; // opponents' cars use the near model at every distance
     int vibration = 100;          // rumble strength, percent (0 = off)

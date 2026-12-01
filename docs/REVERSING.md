@@ -189,6 +189,19 @@ Overlay bases were solved by matching `jal` targets to function prologues.
   A per-car hold builds up while a car stays outside the dead zone, so a
   steady gap still closes. Skipped in arenas (track type `0x80079BE4` >= 8)
   and attract mode.
+* `0x8003CAE8(car)` physics, `0x8003E724(car)` low-speed slide stop: the
+  car's ground record (pointer at `0x8008427C + car * 44`, the word before
+  its track record) has the surface type in bits 1-2 of its first halfword;
+  grip +0x90 and the drive force are scaled by the s32 tables `0x80070CD0` /
+  `0x80070CD8` [type] (0 road 4096 / 4096, 1 sand 1024 / 2048; the two
+  tables overlap, only types 0 and 1 occur), and the slide stop uses the
+  grip entry. Chalk Canyon (track type 2): the first jump takes off at
+  section 193 and lands at 208-215 in sand (201-235); with `sand_grip` the
+  sand entries are 3072 / 4096 there (sections 195-240) for those two calls.
+  In a 12000-frame headless practice the computer drivers got through it 7
+  times (18 cars stuck at the end) originally, 34 times (4) with it.
+  `DD2_SANDLOG=1` logs each car's surface and section changes,
+  `DD2_SAND_TUNE=grip,drive` sets the two values.
 * `0x80019BF0` pit menu: with auto repair, every zone repaired in full, then
   `0x80019B64` leaves the pit.
 * AI pit stops (in `hook_ai_controls`): track sections (`*0x80079A5C`, linked

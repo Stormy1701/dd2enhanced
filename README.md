@@ -169,6 +169,7 @@ be switched on or off on its own.*
 | | AI catch-up, Wrecking Racing (Off / Mild / Strong, experimental) | `catch_up` |
 | | AI pit stops (experimental) | `ai_pits` |
 | | Automatic pit-stop repair | `auto_repair` |
+| | Firmer sand at Chalk Canyon's first jump | `sand_grip` |
 | | Championship autosave | `autosave` |
 | | Speed in km/h or mph | `speed_units` |
 | Quality of life | Launcher with disc check, in-game settings menu, updates from GitHub | |
@@ -331,6 +332,11 @@ These are changed from the in-game settings menu (and in `dd2recomp.ini`):
   allows one pit stop a race and Stock Car any number. The game starts your stop from markers in
   the pit lane that a fast car could skip, driving straight through; the recomp now catches that
   and starts the stop anyway.
+- **Chalk Canyon sand** (`sand_grip=1`): the sand below Chalk Canyon's first jump gives a car
+  a quarter of its road grip and half its drive, so a car that misses the jump or crashes there
+  can stay stuck for good (computer drivers too). *Firmer* gives the sand in that one place
+  three quarters of the road grip and full drive; it still slides more than the road, but you can
+  drive out. Sand elsewhere is unchanged. *Original* is the game's own behaviour.
 - **Autosave** (`autosave=1`): after each championship race, once the results have settled, the
   progress is written to the memory card as the game's own save file *AUTOSAVE*. Load it with the
   game's Memory Card Manager. The card is backed up to `card1.mcd.bak` on the first autosave of
@@ -399,6 +405,7 @@ itself: the System tab says RecompLauncher keeps it up to date.
 | | `catch_up` | 1 | Experimental AI catch-up in Wrecking Racing: 0 Off (the game's own), 1 Mild, 2 Strong |
 | | `ai_pits` | 1 | Experimental: computer drivers with a flashing damage arrow make one pit stop per race |
 | | `auto_repair` | 0 | 1 = a pit stop repairs the whole car at once |
+| | `sand_grip` | 1 | 1 = firmer sand at Chalk Canyon's first jump, 0 = the game's own |
 | | `autosave` | 1 | Championship progress saved after each race |
 | | `speed_units` | kph | `kph` or `mph` |
 | `[launcher]` | `show` | 1 | Show the launcher at startup |

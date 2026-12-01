@@ -32,6 +32,7 @@ ai_difficulty=1          ; computer drivers: 0 easy, 1 medium (the game's own), 
 catch_up=1               ; experimental AI catch-up (Wrecking Racing): 0 off (the game's own), 1 mild, 2 strong
 ai_pits=1                ; experimental: computer drivers with a flashing damage arrow make one pit stop per race
 auto_repair=0            ; 1 = a pit stop repairs the whole car at once
+sand_grip=1              ; 1 = Chalk Canyon: firmer sand in the pit at the first jump (0 = the game's own)
 autosave=1               ; 1 = championship progress saved to the memory card (file AUTOSAVE) after each race
 speed_units=kph          ; race HUD speed: kph or mph (the game's own)
 
@@ -261,6 +262,7 @@ disc=
     g_cfg.catch_up = std::clamp((int)getf("game.catch_up", 1), 0, 2);
     g_cfg.ai_pits = getf("game.ai_pits", 1) != 0;
     g_cfg.auto_repair = getf("game.auto_repair", 0) != 0;
+    g_cfg.sand_grip = getf("game.sand_grip", 1) != 0;
     g_cfg.autosave = getf("game.autosave", 1) != 0;
     g_cfg.speed_kph = get("game.speed_units", "kph") != "mph";
     g_cfg.full_detail_cars = getf("video.full_detail_cars", 1) != 0;
@@ -279,6 +281,7 @@ void config_save_features(const std::string& path) {
     config_set(path, "game", "catch_up", std::to_string(g_cfg.catch_up));
     config_set(path, "game", "ai_pits", b(g_cfg.ai_pits));
     config_set(path, "game", "auto_repair", b(g_cfg.auto_repair));
+    config_set(path, "game", "sand_grip", b(g_cfg.sand_grip));
     config_set(path, "game", "autosave", b(g_cfg.autosave));
     config_set(path, "game", "speed_units", g_cfg.speed_kph ? "kph" : "mph");
     config_set(path, "video", "full_detail_cars", b(g_cfg.full_detail_cars));

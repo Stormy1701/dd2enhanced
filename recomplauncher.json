@@ -240,6 +240,15 @@
       "defaults": { "game/auto_repair": "0" }
     },
     {
+      "id": "sand_grip", "label": "Chalk Canyon sand", "group": "Game",
+      "help": "Firmer gives the sand at Chalk Canyon's first jump more grip, so a car that lands in it can drive out.",
+      "choices": [
+        { "label": "Firmer", "set": { "game/sand_grip": "1" } },
+        { "label": "Original", "set": { "game/sand_grip": "0" } }
+      ],
+      "defaults": { "game/sand_grip": "1" }
+    },
+    {
       "id": "autosave", "label": "Championship autosave", "group": "Game",
       "help": "Saves your progress to the memory card after each race.",
       "choices": [
