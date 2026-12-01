@@ -22,7 +22,23 @@ optional quality-of-life changes. All of it can be set from a launcher or from a
 
 ---
 
-## What's new in 0.1.2
+## What's new in 0.1.3
+
+- **Multiplayer name entry**: Wrecking Racing and Stock Car multiplayer take turns for up to 10
+  players. The prompt now says whose turn it is ("Enter your name player 2"), so pressing END no
+  longer looks like it throws your name away. Press END with an empty name to finish the list.
+- **Keyboard cursor**: on the name-entry keyboard the HD cursor fits one key instead of reaching
+  over its neighbours.
+- **Pressed buttons in HD**: buttons that turn dark while held (Race Mode, Race Type, memory card,
+  Centre Screen, CD player and others) keep their HD artwork.
+- **Disc check**: the launcher and the game check that the image is Destruction Derby 2 (USA,
+  Canada), SCUS-94350, and say what's wrong if it isn't. **Search again** looks in the program's
+  folder and the folders directly inside it.
+- **CD music** plays from disc images that keep every track in one `.bin`, or that use `PREGAP`.
+
+Full notes: [docs/release-notes/v0.1.3.md](docs/release-notes/v0.1.3.md).
+
+### 0.1.2
 
 - **RecompLauncher support**: install and play from [RecompLauncher](https://recomplauncher.com).
   Drop in your `.cue`, and the most-used settings are on the game's page there. Releases now also
@@ -49,7 +65,7 @@ Full notes: [docs/release-notes/v0.1.1.md](docs/release-notes/v0.1.1.md).
 
 ## Contents
 
-- [What's new in 0.1.2](#whats-new-in-012)
+- [What's new in 0.1.3](#whats-new-in-013)
 - [Installing](#installing)
 - [The launcher](#the-launcher)
 - [Enhancements at a glance](#enhancements-at-a-glance)
@@ -76,7 +92,8 @@ Full notes: [docs/release-notes/v0.1.1.md](docs/release-notes/v0.1.1.md).
    - The setup and program are not code-signed. If Windows SmartScreen says *"Windows protected
      your PC"*, choose **More info**, then **Run anyway**.
 2. Make a disc image of your *Destruction Derby 2 (USA)* disc as `.cue` + `.bin` files (a
-   Redump-style dump with one `.bin` per track works as is, CD music included).
+   Redump-style dump with one `.bin` per track works as is, and so does one combined `.bin`, CD
+   music included).
 3. Start the game. The launcher opens; choose your `.cue` file with **Choose image...**, or drop it
    onto the window. If the disc folder sits next to the program, it's found by itself.
 4. Press **Play**.
