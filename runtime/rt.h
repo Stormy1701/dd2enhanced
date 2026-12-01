@@ -122,10 +122,16 @@ struct Disc {
     uint32_t track_start(int t) const;                  // absolute LBA of INDEX 01
     uint32_t lead_out() const { return total_sectors; }
     bool is_audio_at(uint32_t lba) const;
+    void close();
 
-    struct Track { std::string file; FILE* fp = nullptr; bool audio = false;
-                   uint32_t file_lba = 0, sectors = 0, index1 = 0; };
+    // All LBAs absolute. A track covers [start, start + sectors); its sectors
+    // come from files[file] at (lba - file_lba) * 2352, except those before
+    // data_lba (a cue PREGAP, not stored in the file), which read as silence.
+    // Fits both one BIN per track and one combined BIN for the whole disc.
+    struct Track { int file = 0; bool audio = false;
+                   uint32_t start = 0, sectors = 0, index1 = 0, file_lba = 0, data_lba = 0; };
     std::vector<Track> tracks;
+    std::vector<FILE*> files;
     uint32_t total_sectors = 0;
 };
 extern Disc g_disc;
