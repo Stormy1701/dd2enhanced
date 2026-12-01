@@ -37,7 +37,8 @@
     { "id": "screenshots", "label": "Screenshots", "help": "Pictures taken with F12.", "open": "screenshots" }
   ],
   "exit_codes": {
-    "2": "It couldn't find your disc image. Pick your .cue file again on the game's page."
+    "2": "It couldn't find your disc image. Pick your .cue file again on the game's page.",
+    "3": "That disc image isn't Destruction Derby 2 (USA, Canada), SCUS-94350, the only release this recompilation runs. Pick that disc's .cue file on the game's page."
   },
   "settings": [
     {

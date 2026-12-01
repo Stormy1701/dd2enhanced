@@ -33,19 +33,15 @@ static void usage() {
             "  --no-widescreen --no-pgxp --no-filter\n");
 }
 
-// Look for a .cue next to the exe, in the working directory, and up to two
-// folders above the exe (the build/bin layout), each including its subfolders.
+// Look for a .cue in the exe's folder and the folders directly inside it.
 std::string find_disc() {
     namespace fs = std::filesystem;
-    std::vector<fs::path> roots{fs::current_path()};
+    std::vector<fs::path> roots;
 #ifdef _WIN32
     wchar_t buf[MAX_PATH];
-    if (GetModuleFileNameW(nullptr, buf, MAX_PATH)) {
-        fs::path d = fs::path(buf).parent_path();
-        roots.push_back(d);
-        roots.push_back(d.parent_path());
-        roots.push_back(d.parent_path().parent_path());
-    }
+    if (GetModuleFileNameW(nullptr, buf, MAX_PATH)) roots.push_back(fs::path(buf).parent_path());
+#else
+    roots.push_back(fs::current_path());
 #endif
     std::string fallback;
     for (const fs::path& r : roots) {
@@ -60,9 +56,11 @@ std::string find_disc() {
                 std::string ext = p.extension().string();
                 for (char& ch : ext) ch = (char)tolower((unsigned char)ch);
                 if (ext != ".cue") continue;
+                if (disc_check_game(p.string()) == DISC_GAME_OK) return p.string();
                 std::string name = p.filename().string();
-                if (name.find("Derby") != std::string::npos) return p.string();
-                if (fallback.empty()) fallback = p.string();
+                if (fallback.empty() || (name.find("Derby") != std::string::npos &&
+                                         fs::path(fallback).filename().string().find("Derby") == std::string::npos))
+                    fallback = p.string();
             }
         }
     }
@@ -177,6 +175,29 @@ int main(int argc, char** argv) {
         return 2;
     }
     rt_log(0, "disc: %s", g_cfg.disc_path.c_str());
+    {
+        std::string serial;
+        DiscCheck id = disc_check_game(g_cfg.disc_path, &serial);
+        const char* why = nullptr;
+        std::string other;
+        switch (id) {
+        case DISC_GAME_OK: break;
+        case DISC_GAME_UNREADABLE: why = "The disc image could not be read: a track file it lists is missing or unreadable."; break;
+        case DISC_GAME_NOT_PS1: why = "This is not a PlayStation game disc."; break;
+        case DISC_GAME_OTHER:
+            other = "This disc is " + (serial.empty() ? std::string("another game or release") : serial) + ".";
+            why = other.c_str();
+            break;
+        case DISC_GAME_OTHER_VERSION: why = "This SCUS-94350 image is modified or a different revision."; break;
+        }
+        if (why) {
+            rt_log(0, "wrong disc (%d, %s): %s", (int)id, serial.c_str(), g_cfg.disc_path.c_str());
+            host_error_box((std::string(why) + "\n\nThis build only runs Destruction Derby 2 (USA, Canada), serial "
+                                               "SCUS-94350. Choose the .cue of that disc image.\n\n" +
+                            g_cfg.disc_path).c_str());
+            return id == DISC_GAME_UNREADABLE ? 2 : 3;
+        }
+    }
     if (!g_disc.open(g_cfg.disc_path)) rt_fatal("cannot open disc image %s", g_cfg.disc_path.c_str());
 
     std::vector<uint8_t> exe;

@@ -94,7 +94,7 @@ std::string disc;
 enum DiscState { DISC_OK, DISC_NONE, DISC_BAD } disc_state;
 std::wstring disc_msg, disc_detail;
 bool hd_present;
-D2D1_RECT_F disc_box, upd_box;
+D2D1_RECT_F disc_box, upd_box, search_note;
 
 enum UpdState { U_IDLE, U_CHECKING, U_CHECKED, U_DOWNLOADING, U_DL_FAILED } ustate;
 UpdateInfo uinfo;
@@ -274,7 +274,7 @@ void check_disc() {
     if (disc.empty()) {
         disc_state = DISC_NONE;
         disc_msg = L"Choose your disc image to begin.";
-        disc_detail = L"The .cue file of Destruction Derby 2 (USA), or drop it on this window.";
+        disc_detail = L"The .cue of Destruction Derby 2 (USA, Canada), SCUS-94350, or drop it here.";
         return;
     }
     FILE* f = fopen(disc.c_str(), "rb");
@@ -314,8 +314,21 @@ void check_disc() {
         disc_state = DISC_BAD;
         disc_msg = L"Part of the disc image is missing: " + widen(missing);
     } else {
-        disc_state = DISC_OK;
-        disc_msg = L"Your disc image is ready. No disc is needed in the drive.";
+        std::string serial;
+        DiscCheck id = disc_check_game(disc, &serial);
+        disc_state = id == DISC_GAME_OK ? DISC_OK : DISC_BAD;
+        switch (id) {
+        case DISC_GAME_OK: disc_msg = L"Your disc image is ready. No disc is needed in the drive."; break;
+        case DISC_GAME_UNREADABLE: disc_msg = L"The disc image could not be read."; break;
+        case DISC_GAME_NOT_PS1: disc_msg = L"This is not a PlayStation game disc."; break;
+        case DISC_GAME_OTHER:
+            disc_msg = serial.empty() ? L"This is another game or release: it needs SCUS-94350."
+                                      : L"This is " + widen(serial) + L", not SCUS-94350 (USA, Canada).";
+            break;
+        case DISC_GAME_OTHER_VERSION:
+            disc_msg = L"This SCUS-94350 image is modified or a different revision.";
+            break;
+        }
     }
 }
 
@@ -327,17 +340,32 @@ void set_disc(const std::string& p) {
 }
 
 void browse() {
+    // Open in the current disc's folder with its file name filled in. The dialog
+    // refuses a starting name with forward slashes (the ini stores F:/...), so
+    // use backslashes, and fall back to an empty name if it still objects.
+    std::string cur = disc;
+    std::replace(cur.begin(), cur.end(), '/', '\\');
+    size_t slash = cur.find_last_of('\\');
+    std::string dir = slash == std::string::npos ? std::string() : cur.substr(0, slash);
+    std::string name = slash == std::string::npos ? cur : cur.substr(slash + 1);
+    if (!dir.empty() && !is_dir(dir)) dir.clear(), name.clear();
     char path[MAX_PATH] = {};
-    snprintf(path, sizeof path, "%s", disc.c_str());
+    snprintf(path, sizeof path, "%s", name.c_str());
     OPENFILENAMEA o{};
     o.lStructSize = sizeof o;
     o.hwndOwner = wnd;
     o.lpstrFilter = "Disc image (*.cue)\0*.cue\0All files\0*.*\0";
     o.lpstrFile = path;
     o.nMaxFile = MAX_PATH;
-    o.lpstrTitle = "Choose your Destruction Derby 2 (USA) disc image";
+    o.lpstrInitialDir = dir.empty() ? nullptr : dir.c_str();
+    o.lpstrTitle = "Choose your Destruction Derby 2 (USA, Canada) SCUS-94350 disc image";
     o.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
-    if (GetOpenFileNameA(&o)) set_disc(path);
+    BOOL ok = GetOpenFileNameA(&o);
+    if (!ok && CommDlgExtendedError() == 0x3002 /* FNERR_INVALIDFILENAME */) {
+        path[0] = 0;
+        ok = GetOpenFileNameA(&o);
+    }
+    if (ok) set_disc(path);
 }
 
 bool save() {
@@ -513,10 +541,11 @@ void build() {
 
     // ---- Game
     float y = card(PG_GAME, PAGE_Y, L"YOUR GAME DISC");
-    disc_box = Rf(LABEL_X, y, CTRL_R, y + 92);
-    add(K_BUTTON, ID_BROWSE, PG_GAME, Rf(CTRL_R - 180, y + 10, CTRL_R - 14, y + 42), L"Choose image...");
-    add(K_BUTTON, ID_FIND, PG_GAME, Rf(CTRL_R - 180, y + 50, CTRL_R - 14, y + 82), L"Search again");
-    y = card_end(y + 92);
+    disc_box = Rf(LABEL_X, y, CTRL_R, y + 84);
+    add(K_BUTTON, ID_BROWSE, PG_GAME, Rf(CTRL_R - 180, y + 8, CTRL_R - 14, y + 39), L"Choose image...");
+    add(K_BUTTON, ID_FIND, PG_GAME, Rf(CTRL_R - 180, y + 45, CTRL_R - 14, y + 76), L"Search again");
+    search_note = Rf(LABEL_X + 2, y + 90, CTRL_R, y + 124);
+    y = card_end(y + 116) - 4;
     y = card(PG_GAME, y, L"GAME");
     y = row_choice(PG_GAME, y, ID_CONTROLLER, L"Controller", L"What the game is told is plugged in",
                    {L"NeGcon (analogue steering)", L"Digital pad"}, config_str("input.controller", "negcon") == "digital");
@@ -689,12 +718,16 @@ void paint_disc_box() {
         rt->DrawEllipse(D2D1::Ellipse({b.left + 26, b.top + 24}, 9, 9), B(C::DIM), 1.8f);
         rt->FillEllipse(D2D1::Ellipse({b.left + 26, b.top + 24}, 2.5f, 2.5f), B(C::DIM));
     }
-    std::wstring head = disc_state == DISC_OK ? L"Destruction Derby 2 (USA) found."
+    std::wstring head = disc_state == DISC_OK ? L"Destruction Derby 2 (USA, Canada), SCUS-94350, found."
                         : disc_state == DISC_NONE ? L"No disc image chosen."
                                                   : L"This disc image cannot be used.";
-    text(head, f_bodyb, Rf(tx, b.top + 12, tr, b.top + 34), C::LIT);
-    text(disc_msg, f_body, Rf(tx, b.top + 34, tr, b.top + 54), disc_state == DISC_BAD ? C::BAD : C::TEXT);
-    text(disc_detail, f_hint, Rf(tx, b.top + 58, tr, b.top + 78), C::DIM);
+    text(head, f_bodyb, Rf(tx, b.top + 10, tr, b.top + 31), C::LIT);
+    text(disc_msg, f_body, Rf(tx, b.top + 31, tr, b.top + 51), disc_state == DISC_BAD ? C::BAD : C::TEXT);
+    text(disc_detail, f_hint, Rf(tx, b.top + 53, tr, b.top + 73), C::DIM);
+    // Where "Search again" looks (find_disc in main.cpp: the exe's folder and the folders inside it).
+    text(L"Place your SCUS-94350 rom in its own folder and put that folder in the same folder as this launcher. "
+         L"Alternatively click 'Choose image' and select your rom from any location on this PC.",
+         f_hint, search_note, C::DIM, LEFT, true);
 }
 
 void paint_update_box() {

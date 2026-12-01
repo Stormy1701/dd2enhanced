@@ -136,6 +136,11 @@ struct Disc {
 };
 extern Disc g_disc;
 
+// Is the image at cue_path the disc this build was recompiled from, Destruction
+// Derby 2 (USA, Canada), SCUS-94350? serial gets the boot serial the disc names.
+enum DiscCheck { DISC_GAME_OK, DISC_GAME_UNREADABLE, DISC_GAME_NOT_PS1, DISC_GAME_OTHER, DISC_GAME_OTHER_VERSION };
+DiscCheck disc_check_game(const std::string& cue_path, std::string* serial = nullptr);
+
 // ---- host / frontend ----
 void host_init(int scale_hint);
 void host_frame(bool present);           // pump events, present, pace
