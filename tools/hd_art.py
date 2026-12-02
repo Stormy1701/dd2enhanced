@@ -533,6 +533,15 @@ def icon_shapes(kind, s, cx, cy, R):
                 q = [fp(i / nx_, j / ny_), fp((i + 1) / nx_, j / ny_), fp((i + 1) / nx_, (j + 1) / ny_),
                      fp(i / nx_, (j + 1) / ny_)]
                 (s if (i + j) % 2 == 0 else paint).poly(TT(q))
+    elif kind == 'podium':   # winners' podium: 3 | 1 | 2, numbers cut out of the blocks
+        bot = 0.40
+        blocks = (('3', -0.60, -0.20, 0.06), ('1', -0.20, 0.20, -0.30), ('2', 0.20, 0.60, -0.08))
+        for _, x0, x1, top in blocks:
+            s.rect(*T(x0, top), *T(x1, bot))
+        ft = font('arialbd.ttf', max(8, int(0.30 * R * s.k)))
+        for num, x0, x1, top in blocks:
+            px, py = T((x0 + x1) / 2, top + min(0.20, (bot - top) / 2))
+            s.d.text((px * s.k, py * s.k), num, font=ft, fill=0, anchor='mm')
     elif kind == 'list':
         s.rect(*T(-0.36, -0.50), *T(0.36, 0.50), radius=0.05 * R)
         for j in range(7):
@@ -1478,7 +1487,15 @@ BUTTONS = {
     # Car share them), Total Destruction, CD player stop / next track
     "79269cb1": 'steering', "4490f445": 'stopwatch', "d587ea61": 'people', "0ddb5595": 'tree',
     "020b14cf": 'stop', "ceaa6be6": 'next',
+    # championship Race Over: view results, league, replay, memory card,
+    # statistics, the header icon, and the pressed versions of the five buttons
+    "84d19759": 'podium', "1b9d2907": 'trophy', "c032b3e8": 'film', "0987555b": 'memcard', "80aa9d3c": 'list',
+    "9b0af7ee": 'podium',
+    "56b68697": 'podium', "47b64293": 'trophy', "68fb3004": 'film', "bab7b823": 'memcard', "47df3b2c": 'list',
 }
+# Never dimmed: the brightness test takes their dark wall for a pressed button
+# (championship Race Over header icon).
+FULL_BRIGHT = {"9b0af7ee"}
 # Header icons drawn without a socket (32x32, transparent corners): a fixed
 # dome filling the tile instead of a socket fit.
 FIXED_SOCKET = {(32, 32): (16.0, 16.0, 13.0)}
@@ -1652,7 +1669,7 @@ def main():
         for (k, kind), L in zip(items, lum):
             if not want(k):
                 continue
-            br = 1.0 if L > top * 0.8 else max(0.35, L / top)
+            br = 1.0 if L > top * 0.8 or k[:8] in FULL_BRIGHT else max(0.35, L / top)
             emit(k, button(w, h, f, sock, kind, br, seed=hash(k) & 0xffff))
 
     # 4. glyphs and cards
