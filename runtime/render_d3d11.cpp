@@ -612,7 +612,7 @@ public:
             v[i].tex = tex;
             v[i].win = mode;
         }
-        if (h.side[0] || h.side[1]) add_sides(v, n, s, h, x0, y0, x1, y1);
+        if (h.side[0] || h.side[1]) add_sides(v, n, s, h);
         if ((h.key >> 32) == 0x462e4ff6ull) {   // the race loading bar on the menu wall
             BarRect& b = bar_rect[y0 >= 256.0f ? 1 : 0];
             b = {x0, y0, x1, y1, v[0].u, v[0].u, v[0].v, v[0].v, h.srv, true};
@@ -693,22 +693,42 @@ public:
     // 2D screens keep their 4:3 layout; the HD wall's edge tiles carry side
     // strips (the wall continued past the screen edge), drawn into the
     // pillarbox bars at present with the tile's colour and fade. The menu
-    // wall is drawn through the GTE (it zooms in transitions), so a strip
-    // follows its tile's projected box.
+    // wall is drawn through the GTE (it tilts and zooms in transitions), so a
+    // strip continues its tile's projected quad: its top and bottom edges are
+    // extended outward, and neighbouring rows share their corners. (A box
+    // around each tile stair-stepped and left notches at the 4:3 edge.)
     struct SidePiece {
         ID3D11ShaderResourceView* srv;
-        float x0, x1, y0, y1;    // draw-area pixels (may lie outside it)
+        float x[4], y[4];        // draw-area pixels (may lie outside it): inner top, outer top, inner bottom, outer bottom
         float v0, v1;            // rows of the strip (normalised)
         float area_w;
-        uint32_t color;
+        uint32_t color[4];       // per corner, as x / y
         bool raw;
         bool flat;               // a 2D sprite (squeezed with the 2D layer), not GTE-projected
         bool right;              // right-hand strip (else left)
+        int ax, ay;              // VRAM origin of the draw area (frame buffer) it was drawn into
         bool operator==(const SidePiece& o) const {
-            return srv == o.srv && x0 == o.x0 && x1 == o.x1 && y0 == o.y0 && y1 == o.y1;
+            return srv == o.srv && memcmp(x, o.x, sizeof x) == 0 && memcmp(y, o.y, sizeof y) == 0;
         }
     };
+    // Corners of the HD tile being drawn: its triangles arrive one by one.
+    struct TileCorners { ID3D11ShaderResourceView* srv; float u0, u1, v0, v1; HwVtx c[4]; unsigned have; };
+    TileCorners tile_acc{};
+    // side_buf: the latest set drawn into each frame buffer. The game draws
+    // into one buffer while showing the other (and now and then shows the
+    // same one twice), so in a moving transition the strips to show are the
+    // ones drawn into the buffer on screen, not the newest.
     std::vector<SidePiece> side_pending, side_shown;
+    std::vector<std::vector<SidePiece>> side_buf;
+    void sides_swap() {
+        side_shown.swap(side_pending);
+        if (side_shown.empty()) { side_buf.clear(); return; }
+        const SidePiece& f = side_shown[0];
+        for (auto& b : side_buf)
+            if (b[0].ax == f.ax && b[0].ay == f.ay) { b = side_shown; return; }
+        if (side_buf.size() >= 4) side_buf.erase(side_buf.begin());
+        side_buf.push_back(side_shown);
+    }
     // A full-screen HD picture with side strips (boot loading screen): kept
     // while that VRAM rectangle is shown, until something replaces it.
     struct UploadSides { int x, y, w, h; ID3D11ShaderResourceView* srv[2]; float texels[2]; float edge_black[2]; };
@@ -745,28 +765,51 @@ public:
             edge_black(u.x, u.y, u.w, u.h, now);
             for (int k = 0; k < 2; k++) {
                 if (!u.srv[k] || now[k] > u.edge_black[k] + 0.5f) continue;
-                float w = u.texels[k];
-                out.push_back({u.srv[k], k ? rx1 : rx0 - w, k ? rx1 + w : rx0, ry0, ry0 + (float)u.h, 0, 1, (float)d.w,
-                               0xFF808080u, true, false, k == 1});
+                float w = u.texels[k], xi = k ? rx1 : rx0, xo = k ? rx1 + w : rx0 - w, yb = ry0 + (float)u.h;
+                SidePiece p{u.srv[k], {xi, xo, xi, xo}, {ry0, ry0, yb, yb}, 0, 1, (float)d.w,
+                            {0xFF808080u, 0xFF808080u, 0xFF808080u, 0xFF808080u}, true, false, k == 1, (int)d.x, (int)d.y};
+                out.push_back(p);
             }
         }
     }
 
-    void add_sides(const HwVtx* v, int n, const RState& s, const HdAssets::Hit& h, float x0, float y0, float x1, float y1) {
+    void add_sides(const HwVtx* v, int n, const RState& s, const HdAssets::Hit& h) {
         float u0 = v[0].u, u1 = v[0].u, v0 = v[0].v, v1 = v[0].v;
         for (int i = 1; i < n; i++) {
             u0 = std::min(u0, v[i].u); u1 = std::max(u1, v[i].u);
             v0 = std::min(v0, v[i].v); v1 = std::max(v1, v[i].v);
         }
         float texels = (u1 - u0) / h.ku;
-        if (texels < 1 || x1 <= x0 || side_pending.size() > 64) return;
-        float kx = (x1 - x0) / texels;   // screen px per texel
+        if (texels < 1 || v1 <= v0 || side_pending.size() > 64) return;
+        // Collect the tile's corners (0 = u0 v0, 1 = u1 v0, 2 = u0 v1, 3 = u1 v1)
+        // over its triangles; the strips go out once all four are known.
+        TileCorners& t = tile_acc;
+        if (t.srv != h.srv || t.u0 != u0 || t.u1 != u1 || t.v0 != v0 || t.v1 != v1) t = {h.srv, u0, u1, v0, v1, {}, 0};
+        for (int i = 0; i < n; i++) {
+            bool lu = v[i].u == u0, hu = v[i].u == u1, lv = v[i].v == v0, hv = v[i].v == v1;
+            if (!(lu || hu) || !(lv || hv)) continue;
+            int c = (hu ? 1 : 0) | (hv ? 2 : 0);
+            t.c[c] = v[i];
+            t.have |= 1u << c;
+        }
+        if (t.have != 15) return;
+        t.have = 0;
         float ox = (float)s.clip_x0, oy = (float)s.clip_y0;
+        // Strips belong to the tile's screen-left / screen-right edge, top row
+        // at the top, also for a tile drawn mirrored.
+        bool uflip = t.c[0].x + t.c[2].x > t.c[1].x + t.c[3].x, vflip = t.c[0].y + t.c[1].y > t.c[2].y + t.c[3].y;
+        auto at = [&](int right, int bottom) -> const HwVtx& {
+            return t.c[((right != 0) != uflip ? 1 : 0) | ((bottom != 0) != vflip ? 2 : 0)];
+        };
         for (int k = 0; k < 2; k++) {
             if (!h.side[k]) continue;
-            float w = h.side_texels[k] * kx;
-            SidePiece p{h.side[k], k ? x1 - ox : x0 - ox - w, k ? x1 - ox + w : x0 - ox, y0 - oy, y1 - oy, v0, v1,
-                        (float)(s.clip_x1 - s.clip_x0 + 1), v[0].color, ((v[0].tex >> 22) & F_RAW) != 0, !s.world3d, k == 1};
+            float f = h.side_texels[k] / texels;                  // strip width as a share of the tile's
+            const HwVtx &it = at(k, 0), &ot = at(!k, 0), &ib = at(k, 1), &ob = at(!k, 1);
+            float xt = it.x + (it.x - ot.x) * f, yt = it.y + (it.y - ot.y) * f;   // along the top edge, outward
+            float xb = ib.x + (ib.x - ob.x) * f, yb = ib.y + (ib.y - ob.y) * f;   // along the bottom edge
+            SidePiece p{h.side[k], {it.x - ox, xt - ox, ib.x - ox, xb - ox}, {it.y - oy, yt - oy, ib.y - oy, yb - oy},
+                        v0, v1, (float)(s.clip_x1 - s.clip_x0 + 1), {it.color, it.color, ib.color, ib.color},
+                        ((v[0].tex >> 22) & F_RAW) != 0, !s.world3d, k == 1, s.clip_x0, s.clip_y0};
             if (std::find(side_pending.begin(), side_pending.end(), p) == side_pending.end()) side_pending.push_back(p);
         }
     }
@@ -775,7 +818,10 @@ public:
     void draw_sides(const D3D11_VIEWPORT& vp, float ws, const DisplayInfo& d) {
         std::vector<SidePiece> pieces;
         add_upload_sides(d, pieces);
-        pieces.insert(pieces.end(), side_shown.begin(), side_shown.end());
+        const std::vector<SidePiece>* gen = &side_shown;
+        for (const auto& b : side_buf)
+            if (b[0].ax == (int)d.x && b[0].ay == (int)d.y) gen = &b;
+        pieces.insert(pieces.end(), gen->begin(), gen->end());
         if (pieces.empty() || !g_cfg.widescreen || !hud_mode) return;
         float bw = std::min((float)out_w, (float)out_h * 16.0f / 9.0f);   // 16:9 box
         float bx0 = ((float)out_w - bw) * 0.5f, bx1 = bx0 + bw;
@@ -787,15 +833,22 @@ public:
             float W = p.area_w, sy = vp.Height / (float)std::max(1, (int)d.h);
             float k = p.flat ? ws : 1.0f;   // GTE-projected art is already laid out for the projection
             auto X = [&](float x) { return vp.TopLeftX + (W * 0.5f + (x - W * 0.5f) * k) * vp.Width / W; };
-            float ax = X(p.x0), bx = X(p.x1), ay = vp.TopLeftY + p.y0 * sy, by = vp.TopLeftY + p.y1 * sy;
+            auto Y = [&](float y) { return vp.TopLeftY + y * sy; };
             uint32_t tex = (uint32_t)(F_HD | (p.raw ? F_RAW : 0)) << 22;
-            auto mk = [&](float x, float y, float u, float vv) { return HwVtx{x * kx, y * ky, 1.0f, p.color, u, vv, tex, 0}; };
-            // overlap the tile by a few pixels: the scaled display blurs its
-            // edge into the black outside, which would show as a dark seam
-            float ua = 0, ub = 1, ov = 3.0f, wpx = std::max(bx - ax, 1.0f);
-            if (p.right) { ua = -ov / wpx; ax -= ov; } else { ub = 1 + ov / wpx; bx += ov; }
-            HwVtx a = mk(ax, ay, ua, p.v0), b = mk(bx, ay, ub, p.v0), c = mk(ax, by, ua, p.v1), e = mk(bx, by, ub, p.v1);
-            q.insert(q.end(), {a, b, c, b, e, c});
+            float ui = p.right ? 0.0f : 1.0f, uo = 1.0f - ui;   // strip u at the tile edge / outer end
+            HwVtx c4[4];
+            for (int r = 0; r < 2; r++) {   // top, bottom edge
+                int i = 2 * r, o = i + 1;
+                float ix = X(p.x[i]), iy = Y(p.y[i]), oxs = X(p.x[o]), oys = Y(p.y[o]);
+                // overlap the tile by a few pixels: the scaled display blurs its
+                // edge into the black outside, which would show as a dark seam
+                float dx = ix - oxs, dy = iy - oys, len = std::max(std::sqrt(dx * dx + dy * dy), 1.0f), ov = 3.0f;
+                ix += dx / len * ov; iy += dy / len * ov;
+                float uin = ui + (ui - uo) * ov / len, vv = r ? p.v1 : p.v0;
+                c4[i] = HwVtx{ix * kx, iy * ky, 1.0f, p.color[i], uin, vv, tex, 0};
+                c4[o] = HwVtx{oxs * kx, oys * ky, 1.0f, p.color[o], uo, vv, tex, 0};
+            }
+            q.insert(q.end(), {c4[0], c4[1], c4[2], c4[1], c4[3], c4[2]});
             if (p.srv != srv || runs.empty()) { runs.push_back({p.srv, 0}); srv = p.srv; }
             runs.back().second += 6;
         }
@@ -1511,7 +1564,7 @@ public:
         if (all_prims > 0) {
             if (is3d) { frame3d = true; flat_frames = 0; wiped = false; }
             else if (wiped && (picture_now || ++flat_frames > 20)) frame3d = false;
-            if (is3d || wiped_now || !side_pending.empty() || !frame3d) side_shown.swap(side_pending);
+            if (is3d || wiped_now || !side_pending.empty() || !frame3d) sides_swap();
         }
         else if (picture_now && !is3d) frame3d = false;
         side_pending.clear();
