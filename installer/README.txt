@@ -7,9 +7,9 @@ Destruction Derby is a trademark of its owners.
 
 Bring your own disc
   This program contains no game data and downloads none. It runs from your
-  own copy of the North American disc (SCUS-94350) as a .cue/.bin image.
-  On first start the launcher asks for the .cue file (or drop it on the
-  window); it is found by itself when the disc folder sits next to the
+  own copy of the North American disc (SCUS-94350) as a .cue/.bin or .chd
+  image. On first start the launcher asks for the .cue or .chd file (or drop
+  it on the window); it is found by itself when the disc folder sits next to the
   program.
 
 Requirements

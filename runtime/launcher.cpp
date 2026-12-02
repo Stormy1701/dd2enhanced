@@ -3,8 +3,8 @@
 // header with the game's status and version, a tab strip (Game / Video /
 // System), card sections, a status line and the Play button. Mouse, keyboard
 // (arrows, Tab, Enter, Esc, Ctrl+Tab) and controller (D-pad / stick, A, B,
-// LB / RB, Start) all work; a .cue file dropped on the window is taken as the
-// disc image.
+// LB / RB, Start) all work; a .cue or .chd file dropped on the window is taken
+// as the disc image.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -268,13 +268,17 @@ bool is_dir(const std::string& p) {
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-// The .cue must exist and every file it lists must be beside it.
+// The image must exist and, for a .cue, every file it lists must be beside it.
+static bool is_chd_path(const std::string& p) {
+    return p.size() > 4 && _stricmp(p.c_str() + p.size() - 4, ".chd") == 0;
+}
+
 void check_disc() {
     disc_detail = widen(disc);
     if (disc.empty()) {
         disc_state = DISC_NONE;
         disc_msg = L"Choose your disc image to begin.";
-        disc_detail = L"The .cue of Destruction Derby 2 (USA, Canada), SCUS-94350, or drop it here.";
+        disc_detail = L"The .cue or .chd of Destruction Derby 2 (USA, Canada), SCUS-94350, or drop it here.";
         return;
     }
     FILE* f = fopen(disc.c_str(), "rb");
@@ -286,7 +290,8 @@ void check_disc() {
     std::string dir = disc.substr(0, disc.find_last_of("\\/") + 1), missing;
     int files = 0;
     char line[1024];
-    while (fgets(line, sizeof line, f)) {
+    if (is_chd_path(disc)) files = 1;   // one self-contained file: nothing to look for beside it
+    else while (fgets(line, sizeof line, f)) {
         char* p = line;
         while (*p == ' ' || *p == '\t' || *p == '\xEF' || *p == '\xBB' || *p == '\xBF') p++;
         if (_strnicmp(p, "FILE", 4) || (p[4] != ' ' && p[4] != '\t')) continue;
@@ -309,7 +314,7 @@ void check_disc() {
     fclose(f);
     if (!files) {
         disc_state = DISC_BAD;
-        disc_msg = L"This file is not a disc image's .cue sheet.";
+        disc_msg = L"This file is not a disc image's .cue sheet or a .chd.";
     } else if (!missing.empty()) {
         disc_state = DISC_BAD;
         disc_msg = L"Part of the disc image is missing: " + widen(missing);
@@ -354,7 +359,7 @@ void browse() {
     OPENFILENAMEA o{};
     o.lStructSize = sizeof o;
     o.hwndOwner = wnd;
-    o.lpstrFilter = "Disc image (*.cue)\0*.cue\0All files\0*.*\0";
+    o.lpstrFilter = "Disc image (*.cue, *.chd)\0*.cue;*.chd\0All files\0*.*\0";
     o.lpstrFile = path;
     o.nMaxFile = MAX_PATH;
     o.lpstrInitialDir = dir.empty() ? nullptr : dir.c_str();
@@ -954,7 +959,7 @@ void about() {
         L"A fan project. It is not made, endorsed or supported by Sony Interactive Entertainment or "
         L"Reflections Interactive and has no connection with them. Destruction Derby is a trademark of its owners.\n\n"
         L"Bring your own disc: this program contains no game data. It reads the data from your own copy of the "
-        L"North American disc (SCUS-94350), as a .cue/.bin image.";
+        L"North American disc (SCUS-94350), as a .cue/.bin or .chd image.";
     if (!repo.empty()) s += L"\n\nProject page: https://github.com/" + repo;
     MessageBoxW(wnd, s.c_str(), L"About", MB_OK | MB_ICONINFORMATION);
 }
@@ -1201,8 +1206,8 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (DragQueryFileA((HDROP)wp, 0, p, MAX_PATH)) {
             std::string s = p;
             set_page(PG_GAME);
-            if (s.size() > 4 && _stricmp(s.c_str() + s.size() - 4, ".cue") == 0) set_disc(s);
-            else flash = L"That is not a .cue file. Drop the .cue of your disc image.", flash_tone = C::BAD_WASH;
+            if ((s.size() > 4 && _stricmp(s.c_str() + s.size() - 4, ".cue") == 0) || is_chd_path(s)) set_disc(s);
+            else flash = L"That is not a .cue or .chd file. Drop the .cue or .chd of your disc image.", flash_tone = C::BAD_WASH;
         }
         DragFinish((HDROP)wp);
         redraw();

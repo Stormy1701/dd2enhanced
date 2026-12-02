@@ -116,7 +116,7 @@ void bios_exec_child(CPU* c, uint32_t header, uint32_t argc, uint32_t argv);
 
 // ---- disc ----
 struct Disc {
-    bool open(const std::string& cue_path);
+    bool open(const std::string& path);                 // a .cue sheet or a .chd
     bool read_sector(uint32_t lba, uint8_t* out2352);   // lba = absolute (MSF - 150)
     int track_count() const { return (int)tracks.size(); }
     uint32_t track_start(int t) const;                  // absolute LBA of INDEX 01
@@ -128,11 +128,20 @@ struct Disc {
     // come from files[file] at (lba - file_lba) * 2352, except those before
     // data_lba (a cue PREGAP, not stored in the file), which read as silence.
     // Fits both one BIN per track and one combined BIN for the whole disc.
+    // For a CHD, a stored sector is frame chd_frame + (lba - data_lba) instead.
     struct Track { int file = 0; bool audio = false;
-                   uint32_t start = 0, sectors = 0, index1 = 0, file_lba = 0, data_lba = 0; };
+                   uint32_t start = 0, sectors = 0, index1 = 0, file_lba = 0, data_lba = 0, chd_frame = 0; };
     std::vector<Track> tracks;
     std::vector<FILE*> files;
     uint32_t total_sectors = 0;
+
+private:
+    bool open_cue(const std::string& cue_path);
+    bool open_chd(const std::string& chd_path);
+    bool read_chd_frame(uint32_t frame, bool audio, uint8_t* out2352);
+    struct _chd_file* chd = nullptr;
+    std::vector<uint8_t> hunk;          // the last hunk decoded
+    uint32_t hunk_num = ~0u, frames_per_hunk = 0, chd_frames = 0;
 };
 extern Disc g_disc;
 

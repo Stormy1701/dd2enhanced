@@ -23,7 +23,7 @@ extern DisplayInfo g_last_display;
 
 static void usage() {
     fprintf(stderr,
-            "usage: dd2recomp --disc <game.cue> [options]\n"
+            "usage: dd2recomp --disc <game.cue|game.chd> [options]\n"
             "  --headless            no window (software renderer)\n"
             "  --frames N            exit after N frames\n"
             "  --dump-every N        headless: write frame/VRAM BMPs every N frames\n"
@@ -33,7 +33,7 @@ static void usage() {
             "  --no-widescreen --no-pgxp --no-filter\n");
 }
 
-// Look for a .cue in the exe's folder and the folders directly inside it.
+// Look for a .cue or .chd in the exe's folder and the folders directly inside it.
 std::string find_disc() {
     namespace fs = std::filesystem;
     std::vector<fs::path> roots;
@@ -55,7 +55,7 @@ std::string find_disc() {
                 fs::path p = it->path();
                 std::string ext = p.extension().string();
                 for (char& ch : ext) ch = (char)tolower((unsigned char)ch);
-                if (ext != ".cue") continue;
+                if (ext != ".cue" && ext != ".chd") continue;
                 if (disc_check_game(p.string()) == DISC_GAME_OK) return p.string();
                 std::string name = p.filename().string();
                 if (fallback.empty() || (name.find("Derby") != std::string::npos &&
@@ -171,7 +171,7 @@ int main(int argc, char** argv) {
     if (g_cfg.disc_path.empty()) {
         usage();
         host_error_box("No disc image found.\n\nSet disc= under [game] in dd2recomp.ini to the path of your "
-                       "Destruction Derby 2 (USA) .cue file, or put the disc folder next to dd2recomp.exe.");
+                       "Destruction Derby 2 (USA) .cue or .chd file, or put the disc folder next to dd2recomp.exe.");
         return 2;
     }
     rt_log(0, "disc: %s", g_cfg.disc_path.c_str());
@@ -193,7 +193,7 @@ int main(int argc, char** argv) {
         if (why) {
             rt_log(0, "wrong disc (%d, %s): %s", (int)id, serial.c_str(), g_cfg.disc_path.c_str());
             host_error_box((std::string(why) + "\n\nThis build only runs Destruction Derby 2 (USA, Canada), serial "
-                                               "SCUS-94350. Choose the .cue of that disc image.\n\n" +
+                                               "SCUS-94350. Choose the .cue or .chd of that disc image.\n\n" +
                             g_cfg.disc_path).c_str());
             return id == DISC_GAME_UNREADABLE ? 2 : 3;
         }

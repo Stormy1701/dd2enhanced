@@ -24,7 +24,7 @@ std::map<std::string, std::string> cfg;   // "section.key" -> value
 const char* kDefaultIni = R"INI(; Destruction Derby 2 recomp settings
 ; Most of these can be changed in the launcher shown at startup.
 [game]
-; Path to the .cue of your Destruction Derby 2 (USA) disc image. Leave empty to
+; Path to the .cue or .chd of your Destruction Derby 2 (USA) disc image. Leave empty to
 ; search next to the exe and up to two folders above it (plus their subfolders).
 disc=
 skip_intro=0             ; 1 = skip the intro FMV
@@ -236,7 +236,7 @@ void config_load(const std::string& path) {
         if (text.find("[game]") == std::string::npos) {
             std::ofstream out(path, std::ios::app);
             if (out) out << "\n" << R"INI([game]
-; Path to the .cue of your Destruction Derby 2 (USA) disc image. Leave empty to
+; Path to the .cue or .chd of your Destruction Derby 2 (USA) disc image. Leave empty to
 ; search next to the exe and up to two folders above it (plus their subfolders).
 disc=
 )INI";

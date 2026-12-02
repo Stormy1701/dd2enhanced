@@ -34,6 +34,14 @@ if(NOT DD2_HEADLESS_ONLY)
   endif()
 endif()
 
+# CHD disc images (MAME's compressed format) via a vendored libchdr, built static.
+set(CHDR_WANT_TESTS OFF CACHE BOOL "" FORCE)
+set(INSTALL_STATIC_LIBS OFF CACHE BOOL "" FORCE)
+set(_dd2_shared ${BUILD_SHARED_LIBS})
+set(BUILD_SHARED_LIBS OFF)
+add_subdirectory(third_party/libchdr EXCLUDE_FROM_ALL)
+set(BUILD_SHARED_LIBS ${_dd2_shared})
+
 add_library(dd2gen STATIC ${DD2_GEN_SOURCES})
 target_include_directories(dd2gen PRIVATE runtime ${DD2_GEN_DIR})
 # Recompiled code: big functions, many labels. -O1 keeps build time sane.
@@ -42,7 +50,7 @@ target_compile_options(dd2gen PRIVATE -O1 -fno-strict-aliasing -Wno-unused-label
 
 add_executable(dd2recomp ${RUNTIME_SOURCES})
 target_include_directories(dd2recomp PRIVATE runtime)
-target_link_libraries(dd2recomp PRIVATE dd2gen)
+target_link_libraries(dd2recomp PRIVATE dd2gen chdr-static)
 # Version strings in a generated header (the resource compiler cannot take quoted -D values).
 set(DD2_VERSION_FULL "${PROJECT_VERSION}${DD2_VERSION_SUFFIX}")
 configure_file(runtime/dd2version.h.in "${CMAKE_BINARY_DIR}/include/dd2version.h" @ONLY)

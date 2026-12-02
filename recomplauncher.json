@@ -6,8 +6,8 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your disc image of the North American release, Destruction Derby 2 (USA, Canada), serial SCUS-94350: pick the .cue file, with its .bin tracks beside it.",
-      "formats": [{ "type": "file", "extensions": ["cue"] }],
+      "label": "Your disc image of the North American release, Destruction Derby 2 (USA, Canada), serial SCUS-94350: pick the .cue file, with its .bin tracks beside it, or a .chd.",
+      "formats": [{ "type": "file", "extensions": ["cue", "chd"] }],
       "check": { "iso9660": "SCUS_943.50" }
     }
   ],
@@ -37,8 +37,8 @@
     { "id": "screenshots", "label": "Screenshots", "help": "Pictures taken with F12.", "open": "screenshots" }
   ],
   "exit_codes": {
-    "2": "It couldn't find your disc image. Pick your .cue file again on the game's page.",
-    "3": "That disc image isn't Destruction Derby 2 (USA, Canada), SCUS-94350, the only release this recompilation runs. Pick that disc's .cue file on the game's page."
+    "2": "It couldn't find your disc image. Pick your .cue or .chd file again on the game's page.",
+    "3": "That disc image isn't Destruction Derby 2 (USA, Canada), SCUS-94350, the only release this recompilation runs. Pick that disc's .cue or .chd file on the game's page."
   },
   "settings": [
     {

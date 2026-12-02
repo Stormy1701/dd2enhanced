@@ -12,7 +12,7 @@ optional quality-of-life changes. All of it can be set from a launcher or from a
 
 > **Bring your own disc.** This project contains no game data and downloads none. It runs from
 > your own copy of the North American disc (**SCUS-94350**, *Destruction Derby 2 (USA, Canada)*)
-> as a `.cue` / `.bin` image.
+> as a `.cue` / `.bin` or `.chd` image.
 >
 > This is an unofficial fan project. It is not made, endorsed or supported by Sony Interactive
 > Entertainment or Reflections Interactive and has no connection with them. *Destruction Derby*
@@ -102,8 +102,8 @@ Full notes: [docs/release-notes/v0.1.1.md](docs/release-notes/v0.1.1.md).
      your PC"*, choose **More info**, then **Run anyway**.
 2. Make a disc image of your *Destruction Derby 2 (USA)* disc as `.cue` + `.bin` files (a
    Redump-style dump with one `.bin` per track works as is, and so does one combined `.bin`, CD
-   music included).
-3. Start the game. The launcher opens; choose your `.cue` file with **Choose image...**, or drop it
+   music included), or as a `.chd` (`chdman createcd` from that `.cue`).
+3. Start the game. The launcher opens; choose your `.cue` or `.chd` file with **Choose image...**, or drop it
    onto the window. If the disc folder sits next to the program, it's found by itself.
 4. Press **Play**.
 
@@ -111,7 +111,7 @@ Full notes: [docs/release-notes/v0.1.1.md](docs/release-notes/v0.1.1.md).
 A controller is recommended; keyboard works too.
 
 **With [RecompLauncher](https://recomplauncher.com):** install it from there, drop in your `.cue`
-file when it asks, and press Play. The launcher checks the disc, keeps the most-used settings on the
+or `.chd` file when it asks, and press Play. The launcher checks the disc, keeps the most-used settings on the
 game's page and installs new releases itself. It uses the portable
 `dd2recomp-<version>-Windows-x64.zip` from each release, and keeps the settings, saves,
 screenshots and log in the game's `recompdata` folder.
@@ -130,7 +130,7 @@ plays) all work.
 | ![Launcher, Game tab](docs/screenshots/launcher_game.jpg) | ![Launcher, Video tab](docs/screenshots/launcher_video.jpg) | ![Launcher, System tab](docs/screenshots/launcher_system.jpg) |
 
 - **Game:** the disc check reads the `.cue` sheet and confirms every track file it lists is
-  present. **Play** stays disabled until the image is complete. Also here: controller type
+  present (a `.chd` is one file and needs nothing beside it). **Play** stays disabled until the image is complete. Also here: controller type
   (NeGcon analogue or digital pad), skip the intro movie, show the launcher at startup,
   **Edit controls...** for the key and button bindings, and the experimental **AI catch-up** and
   **AI pit stops** (both on by default).
@@ -394,7 +394,7 @@ itself: the System tab says RecompLauncher keeps it up to date.
 | Option | Effect |
 |---|---|
 | `--launcher` | Show the launcher even if it's turned off |
-| `--disc <file.cue>` | Start this disc image straight away (skips the launcher) |
+| `--disc <file.cue\|file.chd>` | Start this disc image straight away (skips the launcher) |
 | `--data <folder>` | Keep the settings, saves, screenshots and log in this folder instead of the working directory (also taken from `RECOMPLAUNCHER_DATA`) |
 | `--skip-fmv` / `--play-fmv` | Skip or play the intro and ending movies |
 | `--no-widescreen`, `--no-pgxp`, `--no-filter`, `--no-full-track` | Turn an enhancement off for this run |
@@ -408,7 +408,7 @@ itself: the System tab says RecompLauncher keeps it up to date.
 
 | Section | Key | Default | Meaning |
 |---|---|---|---|
-| `[game]` | `disc` | | Path of the `.cue` file |
+| `[game]` | `disc` | | Path of the `.cue` or `.chd` file |
 | | `skip_intro` | 0 | 1 = skip the intro movie |
 | | `ai_difficulty` | 1 | 0 Easy, 1 Medium (the game's own), 2 Hard |
 | | `catch_up` | 1 | Experimental AI catch-up in Wrecking Racing: 0 Off (the game's own), 1 Mild, 2 Strong |
