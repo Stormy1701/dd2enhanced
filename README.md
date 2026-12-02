@@ -27,6 +27,8 @@ optional quality-of-life changes. All of it can be set from a launcher or from a
 - **CHD disc images**: play from a `.chd` image (made with `chdman createcd`) as well as
   `.cue` / `.bin`, CD music included. The launcher, the startup disc search and RecompLauncher
   all accept it.
+- **Keyboard left / right in menus**: with the NeGcon controller setting, the arrow keys (and
+  the stick) now move left / right on menu screens.
 - **Championship Race Over in HD**: the buttons and header icon on the championship Race Over
   screen use HD artwork, with a new podium icon.
 - **Widescreen menu edges**: the side strips beside the moving menu wall follow its edges instead
