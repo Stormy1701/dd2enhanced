@@ -525,6 +525,15 @@ void input_pad_report(int port, uint8_t* out, int maxlen, int* len) {
         clr(pressed("right"), 5);
         clr(pressed("down"), 6);
         clr(pressed("left"), 7);
+        // Menus read only the d-pad, not the twist: let the steering keys
+        // (and stick) move left / right there too.
+        if (gameplay_menus_active()) {
+            float s = binding("steer_right") - binding("steer_left");
+            float st = binding("steer");
+            if (std::fabs(st) > std::fabs(s)) s = st;
+            clr(s >= 0.5f, 5);
+            clr(s <= -0.5f, 7);
+        }
         clr(pressed("r"), 11);
         // Throttle / brake: the game only sees I / II as pressed or not, so
         // they are reported fully pressed past the dead zone and the trigger's
