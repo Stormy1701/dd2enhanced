@@ -22,7 +22,19 @@ optional quality-of-life changes. All of it can be set from a launcher or from a
 
 ---
 
-## What's new in 0.1.4
+## What's new in 0.1.5
+
+- **CHD disc images**: play from a `.chd` image (made with `chdman createcd`) as well as
+  `.cue` / `.bin`, CD music included. The launcher, the startup disc search and RecompLauncher
+  all accept it.
+- **Championship Race Over in HD**: the buttons and header icon on the championship Race Over
+  screen use HD artwork, with a new podium icon.
+- **Widescreen menu edges**: the side strips beside the moving menu wall follow its edges instead
+  of stair-stepping at the edge of the 4:3 picture.
+
+Full notes: [docs/release-notes/v0.1.5.md](docs/release-notes/v0.1.5.md).
+
+### 0.1.4
 
 - **Chalk Canyon sand**: the sand below Chalk Canyon's first jump could leave a car stuck for good
   (computer drivers too). It now has enough grip to drive out; sand elsewhere is unchanged. Set
@@ -74,7 +86,7 @@ Full notes: [docs/release-notes/v0.1.1.md](docs/release-notes/v0.1.1.md).
 
 ## Contents
 
-- [What's new in 0.1.4](#whats-new-in-014)
+- [What's new in 0.1.5](#whats-new-in-015)
 - [Installing](#installing)
 - [The launcher](#the-launcher)
 - [Enhancements at a glance](#enhancements-at-a-glance)

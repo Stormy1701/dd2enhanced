@@ -1,7 +1,7 @@
 ; Inno Setup script for Destruction Derby 2 - Recompiled.
 ; Built by tools/release.ps1, which passes the version, the staged files and
 ; the GitHub repository:
-;   ISCC /DAppVersion=0.1.4 /DStageDir=..\build\stage /DOutputDir=..\build\dist /DRepo=owner/name dd2recomp.iss
+;   ISCC /DAppVersion=0.1.5 /DStageDir=..\build\stage /DOutputDir=..\build\dist /DRepo=owner/name dd2recomp.iss
 ;
 ; Per-user install (no administrator rights) to %LOCALAPPDATA%\Programs\DD2 Recomp,
 ; so the game can keep dd2recomp.ini, saves and screenshots next to itself.
