@@ -52,13 +52,13 @@ uint32_t index_hash(const RState& s, const uint16_t* vram, int u0, int v0, int u
 enum {
     T_SPEED, T_POINTS, T_RUNNING, T_LAP, T_MPH, T_RACE, T_OVER, T_PAUSED, T_CONTINUE, T_MUSIC, T_SFX, T_RETIRE, T_QUIT,
     T_RSURE, T_YES, T_NO, T_MOVE, T_SELECT, T_LEFT, T_RIGHT, T_BACK, T_QUICK, T_QUITL, T_SPIN, T_REPAIR, T_EXITPIT,
-    T_QSURE, T_DEMO, T_COUNT
+    T_QSURE, T_DEMO, T_LAPTIME, T_FASTEST, T_COUNT
 };
 const char* const kTexts[T_COUNT] = {"SPEED", "RACE POINTS", "STILL RUNNING", "LAP", "MPH", "Race", "Over",
                                      "PAUSED!", "Continue", "Music Volume", "SFX Volume", "Retire", "Quit",
                                      "Retire from race?", "Yes", "No", "MOVE", "SELECT", "LEFT", "RIGHT",
                                      "BACK", "QUICK SELECT", "QUIT", "SPIN CAMERA", "REPAIR DAMAGE", "EXIT PIT",
-                                     "Quit Game?", "DEMO MODE"};
+                                     "Quit Game?", "DEMO MODE", "LAP TIME", "FASTEST LAP"};
 
 struct Sig { uint8_t w, h; uint32_t hash; HudKind kind; uint8_t id; };
 // Texture size (uv extent) + index hash of every HUD sprite (NTSC-U; the
@@ -68,6 +68,9 @@ const Sig kSigs[] = {
     {71, 10, 0x65140fe8u, HUD_LABEL, T_POINTS},
     {71, 10, 0x2c2492a4u, HUD_LABEL, T_RUNNING},
     {71, 10, 0x2d299aa8u, HUD_LABEL, T_LAP},
+    // Stock Car: lap time and fastest lap in place of the race points
+    {71, 10, 0x2429ee3eu, HUD_LABEL, T_LAPTIME},
+    {71, 10, 0x3e55223cu, HUD_LABEL, T_FASTEST},
     {15, 7, 0xadc9b672u, HUD_UNIT, T_MPH},
     {11, 10, 0x742a1d40u, HUD_SMALL, '0'}, {11, 10, 0x6751ffc5u, HUD_SMALL, '1'},
     {11, 10, 0x866175aeu, HUD_SMALL, '2'}, {11, 10, 0xa3efa662u, HUD_SMALL, '3'},
@@ -864,13 +867,24 @@ struct HudOverlay::Impl {
                 default: break;
                 }
             }
-        // Start lamps: every glow under every lamp.
+        // Start lamps: every glow under every lamp. Each lamp sits in the
+        // middle of its quarter of the housing (the game's lamp sprites lie a
+        // pixel or two right of and below those centres).
+        float hx0 = 0, hy0 = 0, hx1 = 0, hy1 = 0;
+        bool housing = false;
+        for (size_t i = 0; i < n && !housing; i++)
+            if (items[i].kind == HUD_LIGHTS) { square(i, hx0, hy0, hx1, hy1); housing = true; }
         for (int step = 0; step < 2; step++)
             for (size_t i = 0; i < n; i++) {
                 if (items[i].kind != HUD_LAMP) continue;
                 float X0, Y0, X1, Y1;
                 square(i, X0, Y0, X1, Y1);
                 float cx = (X0 + X1) * 0.5f, cy = (Y0 + Y1) * 0.5f, r = (X1 - X0) * 0.4f;
+                if (housing && cx > hx0 && cx < hx1 && cy > hy0 && cy < hy1) {
+                    float o = std::max(1.5f, (hx1 - hx0) * 0.025f), mx = (hx0 + hx1) * 0.5f, my = (hy0 + hy1) * 0.5f;
+                    cx = cx < mx ? (hx0 + o + mx) * 0.5f : (mx + hx1 - o) * 0.5f;
+                    cy = cy < my ? (hy0 + o + my) * 0.5f : (my + hy1 - o) * 0.5f;
+                }
                 if (step == 0) lamp_glow_pass(cx, cy, r, items[i].rgb);
                 else lamp(cx, cy, r, items[i].rgb);
             }
@@ -884,18 +898,30 @@ struct HudOverlay::Impl {
             const HudItem &p = items[a], &q = items[b];
             return p.kind != q.kind ? p.kind < q.kind : p.y0 != q.y0 ? p.y0 < q.y0 : p.x0 < q.x0;
         });
+        // A row beside a Lap Time / Fastest Lap label is a time: the game sets
+        // it as three digit pairs (minutes, seconds, hundredths).
+        auto time_row = [&](const HudItem& d) {
+            for (const HudItem& it : items)
+                if (it.kind == HUD_LABEL && (it.id == T_LAPTIME || it.id == T_FASTEST) && it.y0 < d.y1 && d.y0 < it.y1)
+                    return true;
+            return false;
+        };
         for (size_t i = 0; i < dig.size();) {
             const HudItem& f = items[dig[i]];
             std::string str(1, (char)f.id);
             float x0 = f.x0, x1 = f.x1, y0 = f.y0, y1 = f.y1;
+            bool is_time = f.kind == HUD_SMALL && time_row(f);
+            float gap = is_time ? (f.x1 - f.x0) : 2;   // the pairs stand apart
             size_t j = i + 1;
             for (; j < dig.size(); j++) {
                 const HudItem& q = items[dig[j]];
-                if (q.kind != f.kind || q.y0 != f.y0 || q.x0 > x1 + 2) break;
+                if (q.kind != f.kind || q.y0 != f.y0 || q.x0 > x1 + gap) break;
                 str += (char)q.id;
                 x1 = std::max(x1, q.x1);
                 y1 = std::max(y1, q.y1);
             }
+            if (is_time && str.size() == 6 && std::all_of(str.begin(), str.end(), ::isdigit))
+                str = str.substr(0, 2) + ":" + str.substr(2, 2) + "." + str.substr(4, 2);
             float a = anchor[dig[i]];
             auto X = [&](float x) { return l.vx + a * sx + (x - a) * hs; };
             float rel = (x0 + x1) * 0.5f / l.area_w;
