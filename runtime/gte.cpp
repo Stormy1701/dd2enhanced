@@ -171,6 +171,7 @@ void record_true_otz(double otz_true) {
 }
 
 inline uint32_t pack_xy(int16_t x, int16_t y) { return (uint16_t)x | ((uint32_t)(uint16_t)y << 16); }
+bool guard_squeeze(int16_t& x, int16_t& y);
 
 // The projections behind SXY0..2 (and, for a quad, the one before) belong to
 // one polygon: record them for the GPU side (pgxp.h).
@@ -182,6 +183,60 @@ void record_poly(bool quad) {
     for (int i = 0; i < 3; i++) { xy[n] = pack_xy(g.sxy[i][0], g.sxy[i][1]); v[n++] = g.prec[i]; }
     for (int i = 0; i < n; i++) if (!v[i].gte) return;
     pgxp_poly_record(xy, v, n);
+    // And as the game will write it into the packet, with any corner past
+    // the guard band squeezed onto it, where it no longer matches its own
+    // projection: the whole polygon identifies its corners exactly, where
+    // the per-vertex aliases may collide.
+    uint32_t sq[4];
+    PgxpVert sv[4];
+    bool any = false;
+    for (int i = 0; i < n; i++) {
+        int16_t x = (int16_t)xy[i], y = (int16_t)(xy[i] >> 16);
+        sq[i] = xy[i];
+        sv[i] = v[i];
+        if (!guard_squeeze(x, y)) continue;
+        if (!v[i].squeezable) return;
+        any = true;
+        sq[i] = pack_xy(x, y);
+        sv[i].x = v[i].sx; sv[i].y = v[i].sy; sv[i].w = v[i].sw;
+        sv[i].valid = sv[i].alias = true;
+    }
+    if (any) pgxp_poly_record_squeezed(sq, sv, n);
+}
+
+// The guard-band squeeze of DD2's per-polygon renderers (0x80053E74,
+// 0x80054894, 0x80055440, 0x80056140), integer for integer: a corner past
+// x 660 / -340 slides along the ray from the screen centre (160, 120) onto
+// that line, then one past y 370 / -130 onto that one.
+bool guard_squeeze(int16_t& x, int16_t& y) {
+    int32_t X = x, Y = y;
+    if (X >= 660) { Y = (int16_t)(120 + (Y - 120) * 500 / (X - 160)); X = 660; }
+    else if (X < -339) { Y = (int16_t)(120 - (Y - 120) * 500 / (X - 160)); X = -340; }
+    if (Y >= 370) { X = (int16_t)(160 + (X - 160) * 250 / (Y - 120)); Y = 370; }
+    else if (Y < -129) { X = (int16_t)(160 - (X - 160) * 250 / (Y - 120)); Y = -130; }
+    if (X == x && Y == y) return false;
+    x = (int16_t)X; y = (int16_t)Y;
+    return true;
+}
+
+// true_x/true_y: the unclamped projection, NAN behind the camera; taken even
+// where the GTE result saturated, as these renderers draw polygons without
+// checking FLAG. Polygons with a corner behind the camera keep the game's
+// own (affine) drawing: they are mostly the wall the chase camera has swung
+// into, and drawn correctly, clipped at the camera plane, that wall filled
+// the screen. The game's broken projection of them is closer to what
+// players expect.
+void record_projection(int16_t ix, int16_t iy, PgxpVert& p, double true_x, double true_y, double z) {
+    p.squeezable = z > 0 && std::fabs(true_x) < 1e6 && std::fabs(true_y) < 1e6;
+    if (p.squeezable) { p.sx = (float)true_x; p.sy = (float)true_y; p.sw = (float)z; }
+    p.seq = pgxp_record(ix, iy, p);
+    int16_t gx = ix, gy = iy;
+    if (!p.squeezable || !guard_squeeze(gx, gy)) return;
+    PgxpVert a = p;
+    a.x = (float)true_x; a.y = (float)true_y;
+    a.w = (float)z;
+    a.valid = true;
+    pgxp_record_alias(gx, gy, a);
 }
 
 bool rtp_far(const int64_t* m, bool last) {
@@ -209,7 +264,7 @@ bool rtp_far(const int64_t* m, bool last) {
     p.tol = 2.0f;
     p.valid = std::fabs(px - ix) < p.tol && std::fabs(py - iy) < p.tol;
     p.gte = true;
-    p.seq = pgxp_record(ix, iy, p);
+    record_projection(ix, iy, p, px, py, (double)z);
     push_sxy(ix, iy, p);
     if (last) {
         int64_t n = std::min<int64_t>(((int64_t)g.h << 16) / z, 0x1FFFF);
@@ -221,7 +276,7 @@ bool rtp_far(const int64_t* m, bool last) {
     return true;
 }
 
-void rtp(int vi, bool last) {
+void rtp_one(int vi, bool last) {
     const int16_t* vv = g.v[vi];
     int64_t m[3];
     for (int i = 0; i < 3; i++) {
@@ -263,12 +318,16 @@ void rtp(int vi, bool last) {
     PgxpVert p;
     double z = (double)m[2] / 4096.0;
     double ofx = g.ofx / 65536.0, ofy = g.ofy / 65536.0;
-    if (z > 0.5 && sf_shift && g.flag == 0) {
+    double px = NAN, py = NAN;
+    if (z > 0.5 && sf_shift) {
         // Unrounded view-space position (the accumulator keeps 12 fraction bits)
         double inv = (double)g.h / z;
         double ir1 = (double)m[0] / 4096.0, ir2 = (double)m[1] / 4096.0;
-        double px = ofx + ir1 * inv * ws;
-        double py = ofy + ir2 * inv;
+        px = ofx + ir1 * inv * ws;
+        py = ofy + ir2 * inv;
+    }
+    if (z > 0.5 && sf_shift && g.flag == 0) {
+        double inv = (double)g.h / z;
         p.x = (float)std::clamp(px, -1024.0, 1023.0);
         p.y = (float)std::clamp(py, -1024.0, 1023.0);
         p.w = (float)z;
@@ -285,7 +344,7 @@ void rtp(int vi, bool last) {
     if ((g_log_mask & LOG_TRACE) && g_cpu.cycles / CYCLES_PER_FRAME == 2999) {
         static int n; if (n++ < 24) rt_log(LOG_TRACE, "gte out (%d,%d) ofx=%d ofy=%d h=%d", ix, iy, g.ofx >> 16, g.ofy >> 16, g.h);
     }
-    p.seq = pgxp_record(ix, iy, p);
+    record_projection(ix, iy, p, px, py, z);
     push_sxy(ix, iy, p);
 
     if (last) {
@@ -296,6 +355,17 @@ void rtp(int vi, bool last) {
         else if (v > 0x1000) { g.flag |= F_IR0; v = 0x1000; }
         g.ir[0] = (int16_t)v;
     }
+}
+
+// FLAG accumulates over the three vertices of RTPT, but a vertex's precise
+// projection is only as bad as its own flags: one corner far off screen
+// (saturated SX2/SY2, which DD2's near-polygon renderers draw anyway) made
+// the other two of its RTPT imprecise, and the polygon fell back to affine.
+void rtp(int vi, bool last) {
+    uint32_t outer = g.flag;
+    g.flag = 0;
+    rtp_one(vi, last);
+    g.flag |= outer;
 }
 
 void mvmva_generic(const int16_t (*mx)[3], bool tv_far, const int32_t* tv, const int16_t* vec, bool lmf) {

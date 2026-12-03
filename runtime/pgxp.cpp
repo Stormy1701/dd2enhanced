@@ -20,7 +20,7 @@ inline uint32_t hash(uint32_t k) {
 inline bool live(const Slot& s) { return s.gen + KEEP >= gen; }
 }  // namespace
 
-uint32_t pgxp_record(int16_t x, int16_t y, const PgxpVert& p) {
+static void store(int16_t x, int16_t y, const PgxpVert& p, uint32_t sq) {
     uint32_t key = (uint16_t)x | ((uint32_t)(uint16_t)y << 16);
     uint32_t h = hash(key);
     Slot* victim = nullptr;
@@ -34,8 +34,18 @@ uint32_t pgxp_record(int16_t x, int16_t y, const PgxpVert& p) {
     victim->key = key;
     victim->gen = gen;
     victim->v = p;
-    victim->v.seq = ++seq;
+    victim->v.seq = sq;
+}
+
+uint32_t pgxp_record(int16_t x, int16_t y, const PgxpVert& p) {
+    store(x, y, p, ++seq);
     return seq;
+}
+
+void pgxp_record_alias(int16_t x, int16_t y, const PgxpVert& p) {
+    PgxpVert a = p;
+    a.alias = true;
+    store(x, y, a, p.seq);
 }
 
 namespace {
@@ -77,7 +87,7 @@ int pgxp_shared_pos(uint32_t key, float* x, float* y) {
     float sx = 0, sy = 0, x0 = 0, y0 = 0;
     for (uint32_t i = 0; i < PROBE; i++) {
         const Slot& s = table[(h + i) & (SIZE - 1)];
-        if (!live(s) || s.key != key || s.v.seq <= list_floor || !s.v.gte || !s.v.valid) continue;
+        if (!live(s) || s.key != key || s.v.seq <= list_floor || !s.v.gte || !s.v.valid || s.v.alias) continue;
         if (!n) { x0 = s.v.x; y0 = s.v.y; }
         else if (std::fabs(s.v.x - x0) > 0.33f || std::fabs(s.v.y - y0) > 0.33f) same = false;
         sx += s.v.x; sy += s.v.y; n++;
@@ -95,16 +105,14 @@ void pgxp_snap(uint32_t key, float* x, float* y) {
     float bx = *x, by = *y;
     for (uint32_t i = 0; i < PROBE; i++) {
         const Slot& s = table[(h + i) & (SIZE - 1)];
-        if (!live(s) || s.key != key || s.v.seq <= list_floor || !s.v.gte || !s.v.valid) continue;
+        if (!live(s) || s.key != key || s.v.seq <= list_floor || !s.v.gte || !s.v.valid || s.v.alias) continue;
         if (std::fabs(s.v.x - *x) > 0.25f || std::fabs(s.v.y - *y) > 0.25f || s.v.seq >= best) continue;
         best = s.v.seq; bx = s.v.x; by = s.v.y;
     }
     *x = bx; *y = by;
 }
 
-void pgxp_poly_record(const uint32_t* xy, const PgxpVert* v, int n) {
-    // keyed by the last three vertices (the ones in SXY0..2)
-    uint32_t a = xy[n - 3], b = xy[n - 2], c = xy[n - 1];
+static void poly_store(uint32_t a, uint32_t b, uint32_t c, const uint32_t* xy, const PgxpVert* v, int n) {
     if (a == b || b == c || a == c) return;   // degenerate on screen: no use as a key
     sort3(a, b, c);
     uint32_t h = phash(a, b, c);
@@ -116,6 +124,17 @@ void pgxp_poly_record(const uint32_t* xy, const PgxpVert* v, int n) {
     }
     victim->a = a; victim->b = b; victim->c = c; victim->gen = gen; victim->n = n;
     for (int i = 0; i < n; i++) { victim->xy[i] = xy[i]; victim->v[i] = v[i]; }
+}
+
+void pgxp_poly_record(const uint32_t* xy, const PgxpVert* v, int n) {
+    // keyed by the last three vertices (the ones in SXY0..2)
+    poly_store(xy[n - 3], xy[n - 2], xy[n - 1], xy, v, n);
+}
+
+void pgxp_poly_record_squeezed(const uint32_t* xy, const PgxpVert* v, int n) {
+    static const int quad[4][3] = {{1, 2, 3}, {0, 2, 3}, {0, 1, 3}, {0, 1, 2}};
+    if (n == 3) { poly_store(xy[0], xy[1], xy[2], xy, v, n); return; }
+    for (auto& k : quad) poly_store(xy[k[0]], xy[k[1]], xy[k[2]], xy, v, n);
 }
 
 int pgxp_poly_lookup(const uint32_t* xy, int n, PgxpVert* out, bool* found) {

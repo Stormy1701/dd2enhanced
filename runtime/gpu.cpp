@@ -101,11 +101,11 @@ RState make_state(uint32_t op, uint32_t clut_word, uint32_t page_word, bool text
 
 inline int16_t sext11(uint32_t v) { return (int16_t)((int32_t)(v << 21) >> 21); }
 
-extern uint64_t primlog_frame, cur_frame;
+extern uint64_t primlog_frame, primlog_span, cur_frame;
 FILE* primlog_file();
 // DD2_PRIMLOG: the positions and depths each polygon was finally drawn with.
 void primlog_resolved(const RVtx* v, int n, bool persp) {
-    if (cur_frame < primlog_frame || cur_frame > primlog_frame + 3) return;
+    if (cur_frame < primlog_frame || cur_frame > primlog_frame + primlog_span) return;
     FILE* f = primlog_file();
     fprintf(f, "   -> persp=%d sky=%d", persp, g_dma_backdrop);
     for (int i = 0; i < n; i++) fprintf(f, " (%.2f,%.2f w=%.1f%s)", v[i].fx, v[i].fy, v[i].w, v[i].precise ? "" : " imp");
@@ -115,7 +115,9 @@ void primlog_resolved(const RVtx* v, int n, bool persp) {
 void apply_pgxp(RVtx& v, uint32_t xy, const PgxpVert* p) {
     int16_t x = sext11(xy), y = sext11(xy >> 16);
     v.gte = p && p->gte;
-    if (p && p->valid && std::fabs(p->x - x) < p->tol && std::fabs(p->y - y) < p->tol) {
+    // An alias (pgxp.h: a corner the game squeezed onto its guard band) is
+    // its projection's true position, which lies off the squeezed pixel.
+    if (p && p->valid && (p->alias || (std::fabs(p->x - x) < p->tol && std::fabs(p->y - y) < p->tol))) {
         v.fx = p->x + off_x; v.fy = p->y + off_y; v.w = p->w; v.precise = true;
     } else {
         v.fx = v.x; v.fy = v.y; v.w = 1.0f; v.precise = false;
@@ -157,13 +159,14 @@ void resolve_pgxp(RVtx* v, const uint32_t* xy, const uint32_t* addr, int verts) 
     PgxpVert rec[4];
     bool found[4];
     pgxp_poly_lookup(xy, verts, rec, found);
+    bool alias[4] = {};
     int nf = 0;
     for (int i = 0; i < verts; i++) {
         if (by_addr[i]) { rec[i] = av[i]; found[i] = true; }
         nf += found[i];
     }
     if (nf == verts) {
-        for (int i = 0; i < verts; i++) apply_pgxp(v[i], xy[i], &rec[i]);
+        for (int i = 0; i < verts; i++) { apply_pgxp(v[i], xy[i], &rec[i]); alias[i] = rec[i].alias; }
     } else {
         PgxpVert cand[4][6];
         const PgxpVert* cp[4];
@@ -174,7 +177,28 @@ void resolve_pgxp(RVtx* v, const uint32_t* xy, const uint32_t* addr, int verts) 
             cp[i] = cand[i];
         }
         pgxp_pick(cp, n, verts, pick);
-        for (int i = 0; i < verts; i++) apply_pgxp(v[i], xy[i], pick[i] >= 0 ? &cand[i][pick[i]] : nullptr);
+        // Two corners on one pixel are still two projections (near polygons
+        // can have two corners squeezed onto the same guard-band point):
+        // give them distinct ones, in projection order like the packet's.
+        for (int i = 0; i < verts; i++)
+            for (int j = i + 1; j < verts; j++) {
+                if (xy[i] != xy[j] || found[i] || found[j] || pick[i] < 0 || pick[i] != pick[j]) continue;
+                uint32_t s0 = cand[i][pick[i]].seq, bd = ~0u;
+                int k = -1;
+                for (int c2 = 0; c2 < n[j]; c2++) {
+                    if (c2 == pick[i]) continue;
+                    uint32_t s = cand[j][c2].seq, d = s > s0 ? s - s0 : s0 - s;
+                    if (d < bd) { bd = d; k = c2; }
+                }
+                if (k < 0) continue;
+                int a = pick[i], b = k;
+                if (cand[i][a].seq > cand[i][b].seq) std::swap(a, b);
+                pick[i] = a; pick[j] = b;
+            }
+        for (int i = 0; i < verts; i++) {
+            apply_pgxp(v[i], xy[i], pick[i] >= 0 ? &cand[i][pick[i]] : nullptr);
+            alias[i] = pick[i] >= 0 && cand[i][pick[i]].alias;
+        }
     }
     // The depth (w) above is per polygon, but the screen position of a corner
     // must not be: two polygons sharing a corner could pick different points
@@ -182,7 +206,7 @@ void resolve_pgxp(RVtx* v, const uint32_t* xy, const uint32_t* addr, int verts) 
     // road tiles showed the ground through). Decide it from the vertex value
     // alone, like the PS1 does with its integer coordinates.
     for (int i = 0; i < verts; i++) {
-        if (!v[i].precise || by_addr[i]) continue;
+        if (!v[i].precise || by_addr[i] || alias[i]) continue;
         float px, py;
         int st = pgxp_shared_pos(xy[i], &px, &py);
         if (st) { v[i].fx = px + off_x; v[i].fy = py + off_y; }
@@ -322,10 +346,10 @@ void draw_line() {
     g_renderer->line(a, b, s);
 }
 
-uint64_t primlog_frame = ~0ull, cur_frame;
+uint64_t primlog_frame = ~0ull, primlog_span = 3, cur_frame;
 FILE* primlog_file() { static FILE* f = fopen("primlog.txt", "w"); return f; }
 void primlog() {
-    if (cur_frame < primlog_frame || cur_frame > primlog_frame + 3) return;
+    if (cur_frame < primlog_frame || cur_frame > primlog_frame + primlog_span) return;
     FILE* f = primlog_file();
     uint32_t op = fifo[0] >> 24;
     fprintf(f, "f=%llu list=%u ot=%06x pkt=%06x op=%02x", (unsigned long long)cur_frame, g_dma_list_no, g_dma_ot_entry, g_dma_packet, op);
@@ -407,7 +431,10 @@ void polyline_word(uint32_t w) {
 }  // namespace
 
 void gpu_init() {
-    if (const char* e = getenv("DD2_PRIMLOG")) primlog_frame = strtoull(e, nullptr, 10);
+    if (const char* e = getenv("DD2_PRIMLOG")) {   // N[,COUNT]: frames N..N+COUNT-1 (default 4)
+        primlog_frame = strtoull(e, nullptr, 10);
+        if (const char* c = strchr(e, ',')) primlog_span = std::max<uint64_t>(1, strtoull(c + 1, nullptr, 10)) - 1;
+    }
     if (!g_renderer) g_renderer = make_soft_renderer();
     mode = CMD;
     fifo_n = need = 0;

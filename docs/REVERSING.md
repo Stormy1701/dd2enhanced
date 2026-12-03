@@ -419,6 +419,34 @@ The original body is emitted as `<func>_orig`; the hook wraps it.
   that share one integer pixel (averaging them made far cars, track and
   scenery wobble by up to a pixel). `0x80055440` (guard-band clipping) copies
   SXY through a stack buffer and still uses the lookups below.
+* Guard-band squeeze: `0x80053E74`, `0x80054894`, `0x80055440` and
+  `0x80056140` (near track and scenery quads) do not clip. Every corner past
+  x 660 / -340 is slid along the ray from the screen centre (160, 120) onto
+  that line (`y = 120 +- (y - 120) * 500 / (x - 160)`), then one past
+  y 370 / -130 onto that one (`x = 160 +- (x - 160) * 250 / (y - 120)`), and
+  written into the packet with the uv unchanged. They draw without checking
+  FLAG, so a corner can be saturated at +-1024 too. A squeezed corner matched
+  no projection, its polygon lost perspective correction, and whether a near
+  wall or road quad crossed the band changed frame to frame: its texture
+  jumped between affine and perspective, and cracks opened against its
+  neighbours. `gte.cpp` repeats the squeeze on every projection in front of
+  the camera and files it again under the squeezed XY (`pgxp_record_alias`,
+  same seq, true sub-pixel position and depth), so those corners are drawn
+  where the point really projects. `record_poly` also files each NCLIP /
+  AVSZ polygon under its squeezed corners (every non-degenerate three), so
+  most squeezed quads resolve exactly as a whole; two corners squeezed onto
+  one point otherwise take distinct projections in projection order. RTPT's
+  FLAG is now judged per vertex for precision: one saturated corner made the
+  other two of its RTPT imprecise.
+* Corners behind the camera (z < 0) are left to the game's own drawing
+  (affine, from the GTE's saturated result). Drawn correctly (true
+  projection with the negative depth as w, depth clipping on so the
+  rasterizer cuts at the camera plane) they turned out to be mostly the wall
+  the chase camera swings into when the car hugs it (Track 2's long
+  pit-straight wall): the wall then fills the screen. The game's broken
+  projection of those polygons is what makes the building beyond flicker in
+  and out there, on the PS1 too (the native software reference shows it).
+  Keeping the camera out of the wall would be the real fix.
 * The GTE truncates IR1/IR2 before the divide, so its integer result can lie
   up to `1 + h / z` pixels from the true projection: ~1.9 px for the car on
   the car select screen (h = 240, z ~ 280). A fixed 1.5 px sanity limit
@@ -562,7 +590,7 @@ The original body is emitted as `<func>_orig`; the hook wraps it.
 * `--press LIST` and `--shots F1,F2,...` work in the windowed build:
   scripted pad input, and `shot_NNNNN.bmp` (HD output) plus
   `native_NNNNN.bmp` (native-resolution software reference) at those frames.
-* `DD2_PRIMLOG=N`: log every GPU primitive of frames N..N+3 to
+* `DD2_PRIMLOG=N[,COUNT]`: log every GPU primitive of frames N..N+COUNT-1 (default 4) to
   `primlog.txt` (DMA list, ordering-table entry, packet address, words;
   `*` marks a vertex that matches a GTE projection; each polygon is followed
   by a `->` line with the positions, depths and perspective/sky flags it was

@@ -20,14 +20,28 @@ struct PgxpVert {
     float tol = 1.5f;       // how far the GTE's integer result may lie from x, y
     bool valid = false;     // sub-pixel position/depth usable
     bool gte = false;       // produced by a GTE perspective transform (3D)
+    bool alias = false;     // filed under the guard-band squeezed XY (x, y lie off that pixel)
+    bool squeezable = false;   // sx, sy, sw: where to draw this point once the game squeezed it
+    float sx = 0, sy = 0, sw = 0;   // true sub-pixel position and depth (in front of the camera)
     uint32_t seq = 0;       // projection order
 };
 
 uint32_t pgxp_record(int16_t x, int16_t y, const PgxpVert& p);   // returns the projection's seq
+// DD2's polygon renderers slide every corner outside the guard band
+// (x 660 / -340, y 370 / -130) towards the screen centre before writing it
+// into the packet: a screen position no projection produced, so the corner
+// lost its depth and the polygon fell back to affine texturing (near walls
+// and road swapped between bent and straight texture as the clip came and
+// went). The projection is filed again under the squeezed XY, same seq.
+void pgxp_record_alias(int16_t x, int16_t y, const PgxpVert& p);
 // Polygons: the projections the game fed to NCLIP/AVSZ for one polygon,
 // keyed by its screen vertices. Exact where the per-vertex table is
 // ambiguous (distant geometry puts many points on one pixel).
 void pgxp_poly_record(const uint32_t* xy, const PgxpVert* v, int n);
+// The same polygon as the game will write it, its corners squeezed onto the
+// guard band (gte.cpp): keyed by every non-degenerate three of its corners,
+// since two of them can land on one point.
+void pgxp_poly_record_squeezed(const uint32_t* xy, const PgxpVert* v, int n);
 // Fills out[i] for each vertex found in a recorded polygon; returns how many.
 int pgxp_poly_lookup(const uint32_t* xy, int n, PgxpVert* out, bool* found);
 PgxpVert pgxp_lookup_value(uint32_t packed_xy);              // most recent candidate
