@@ -898,29 +898,36 @@ struct HudOverlay::Impl {
             const HudItem &p = items[a], &q = items[b];
             return p.kind != q.kind ? p.kind < q.kind : p.y0 != q.y0 ? p.y0 < q.y0 : p.x0 < q.x0;
         });
-        // A row beside a Lap Time / Fastest Lap label is a time: the game sets
-        // it as three digit pairs (minutes, seconds, hundredths).
+        // A time (lap time, fastest lap, the Total Destruction clock) is set
+        // as three digit pairs, minutes / seconds / hundredths, each pair a
+        // few pixels further apart than the digits inside it.
         auto time_row = [&](const HudItem& d) {
             for (const HudItem& it : items)
                 if (it.kind == HUD_LABEL && (it.id == T_LAPTIME || it.id == T_FASTEST) && it.y0 < d.y1 && d.y0 < it.y1)
                     return true;
             return false;
         };
+        auto paired = [&](const std::vector<float>& x) {
+            if (x.size() != 6) return false;
+            float in = std::max({x[1] - x[0], x[3] - x[2], x[5] - x[4]});
+            return x[2] - x[1] >= in + 2 && x[4] - x[3] >= in + 2;
+        };
         for (size_t i = 0; i < dig.size();) {
             const HudItem& f = items[dig[i]];
             std::string str(1, (char)f.id);
             float x0 = f.x0, x1 = f.x1, y0 = f.y0, y1 = f.y1;
-            bool is_time = f.kind == HUD_SMALL && time_row(f);
-            float gap = is_time ? (f.x1 - f.x0) : 2;   // the pairs stand apart
+            std::vector<float> cx{f.x0};
             size_t j = i + 1;
             for (; j < dig.size(); j++) {
                 const HudItem& q = items[dig[j]];
-                if (q.kind != f.kind || q.y0 != f.y0 || q.x0 > x1 + gap) break;
+                if (q.kind != f.kind || q.y0 != f.y0 || q.x0 > x1 + 2) break;
                 str += (char)q.id;
+                cx.push_back(q.x0);
                 x1 = std::max(x1, q.x1);
                 y1 = std::max(y1, q.y1);
             }
-            if (is_time && str.size() == 6 && std::all_of(str.begin(), str.end(), ::isdigit))
+            if (f.kind == HUD_SMALL && str.size() == 6 && std::all_of(str.begin(), str.end(), ::isdigit) &&
+                (paired(cx) || time_row(f)))
                 str = str.substr(0, 2) + ":" + str.substr(2, 2) + "." + str.substr(4, 2);
             float a = anchor[dig[i]];
             auto X = [&](float x) { return l.vx + a * sx + (x - a) * hs; };
