@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(dd2recomp VERSION 0.1.5 LANGUAGES C CXX)
+project(dd2recomp VERSION 0.1.6 LANGUAGES C CXX)
 
 # Release version (also the installer's) and where the launcher looks for updates.
 set(DD2_VERSION_SUFFIX "" CACHE STRING "Appended to the version, e.g. -dev for local builds")

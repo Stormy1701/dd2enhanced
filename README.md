@@ -22,7 +22,17 @@ optional quality-of-life changes. All of it can be set from a launcher or from a
 
 ---
 
-## What's new in 0.1.5
+## What's new in 0.1.6
+
+- **Road and walls near the camera**: polygons no longer blink out onto the sky, tear behind the
+  chase camera, or flip between warped and straight textures at the screen edge.
+- **Stock Car HUD in HD**: HD Lap Time / Fastest Lap labels with `MM:SS.hh` times, and centred
+  start lamps. The Total Destruction clock is shown as `MM:SS.hh` too.
+- **Menu selection ring**: centred on its button on every menu screen.
+
+Full notes: [docs/release-notes/v0.1.6.md](docs/release-notes/v0.1.6.md).
+
+### 0.1.5
 
 - **CHD disc images**: play from a `.chd` image (made with `chdman createcd`) as well as
   `.cue` / `.bin`, CD music included. The launcher, the startup disc search and RecompLauncher
