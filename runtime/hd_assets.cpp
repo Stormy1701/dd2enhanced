@@ -218,15 +218,26 @@ ID3D11ShaderResourceView* HdAssets::load(int idx) {
     // Premultiplied alpha: mip levels and bilinear filtering then never
     // bleed the colour of transparent texels into the edges.
     double sum[4] = {};
+    double ac[2] = {}, lc[2] = {}, lsum = 0;   // coverage / brightness weighted positions
+    size_t clear = 0;
     for (size_t i = 0; i < px.size(); i += 4) {
         for (int k = 0; k < 3; k++) {
             px[i + k] = (uint8_t)((px[i + k] * px[i + 3] + 127) / 255);
             sum[k] += px[i + k];
         }
         sum[3] += px[i + 3];
+        double x = (double)((i / 4) % (size_t)w) + 0.5, y = (double)((i / 4) / (size_t)w) + 0.5;
+        double l = px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+        ac[0] += x * px[i + 3]; ac[1] += y * px[i + 3];
+        lc[0] += x * l; lc[1] += y * l; lsum += l;
+        if (px[i + 3] < 128) clear++;
     }
     // mean colour of the visible artwork, for following palette fades
     for (int k = 0; k < 3; k++) im.mean[k] = sum[3] > 0 ? (float)(sum[k] / sum[3]) : 0.0f;
+    // centres for lining a selection ring up with its button (render_d3d11.cpp)
+    im.transparent = clear * 50 > px.size() / 4;
+    if (sum[3] > 0) { im.alpha_c[0] = (float)(ac[0] / sum[3] / w); im.alpha_c[1] = (float)(ac[1] / sum[3] / h); }
+    if (lsum > 0) { im.luma_c[0] = (float)(lc[0] / lsum / w); im.luma_c[1] = (float)(lc[1] / lsum / h); }
     D3D11_TEXTURE2D_DESC td{};
     td.Width = (UINT)w; td.Height = (UINT)h;
     td.MipLevels = 0; td.ArraySize = 1;
@@ -424,6 +435,8 @@ bool HdAssets::lookup(const RState& s, const uint16_t* vram, Hit& out, float sx0
         if (!srv) return false;
         out.srv = srv;
         out.key = r.key;
+        out.transparent = images[pix].transparent;
+        for (int k = 0; k < 2; k++) { out.alpha_c[k] = images[pix].alpha_c[k]; out.luma_c[k] = images[pix].luma_c[k]; }
         out.ou = (float)(((int)s.tpx - r.x) * tpw);
         out.ov = (float)((int)s.tpy - r.y);
         out.ku = 1.0f / (float)(r.w * tpw);

@@ -543,6 +543,19 @@ The original body is emitted as `<func>_orig`; the hook wraps it.
   "DD2" banner is ten 32x64 strips; the race loading card is 256x128 8-bit
   per track. `1.RAW`..`6.RAW` / `DD2REN.RAW` in DIRINFO (163840 bytes) are not
   plain 15-bit images and were not seen on these screens.
+* Selection ring (`210c9f54` 64x64 for the 64x62 buttons, `ae746176` 48x48 for
+  the 48x46 ones): the game draws it after the button at a position of its
+  own, and the offset from the button is not the same everywhere. Measured
+  with `DD2_HDLOG` (draw boxes in VRAM units, 0.75 per texel across, 1 down),
+  the ring's left edge relative to its button's is -0.8 on the main menu's
+  big buttons, 0 on its small ones and on Go, +0.8 on Race Mode's second and
+  third buttons, 0 on Information's second, +1.5 on Configuration's first;
+  in button texels the HD ring ended 0.3 to 3.4 off the socket, worst on
+  Configuration, Race Mode, Go, the memory card and CD player buttons. The
+  renderer (`align_ring`) now remembers where each see-through HD image was
+  last drawn and the centre of its coverage (a button's socket), and moves
+  each ring so the centre of its brightness lands on the socket of the
+  button under it (one about its size, within a fifth of the ring's width).
 
 ## Debug aids
 

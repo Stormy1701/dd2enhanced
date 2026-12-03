@@ -65,6 +65,11 @@ public:
         ID3D11ShaderResourceView* side[2];   // widescreen side strips (left, right) or null
         float side_texels[2];   // their width in the image's texels
         uint64_t key;           // the region's upload hash
+        // Centres of the HD image, normalised: of its coverage (a round
+        // button: its socket) when it has transparent parts, and of its
+        // brightness (an additive selection ring on black).
+        bool transparent;
+        float alpha_c[2], luma_c[2];
     };
     bool lookup(const RState& s, const uint16_t* vram, Hit& out, float sx0 = 0, float sy0 = 0, float sx1 = 0, float sy1 = 0);
 
@@ -87,6 +92,9 @@ private:
         bool tried = false;
         int w = 0, h = 0;
         float mean[3] = {};      // mean colour of its opaque pixels (0..255)
+        bool transparent = false;            // has see-through parts
+        float alpha_c[2] = {0.5f, 0.5f};     // centre of its coverage (normalised)
+        float luma_c[2] = {0.5f, 0.5f};      // centre of its brightness
         bool has_ref = false;    // refmean.txt: mean of the texels it was made from
         float ref[3] = {};
         int side[2] = {-1, -1};  // <hash>_l / _r side strips

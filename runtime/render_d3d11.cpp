@@ -579,6 +579,60 @@ public:
         batches.push_back({(uint32_t)verts.size(), (uint32_t)n, blend_mode, sc, hd_srv});
         verts.insert(verts.end(), v, v + n);
     }
+    // ---- selection ring ------------------------------------------------------
+    // The menus' green selection ring (uploads 210c9f54, 64x64, and ae746176,
+    // 48x48) is placed by the game a texel or two off its button, and not by
+    // the same amount on every screen (one texel left of the main menu's big
+    // buttons, two right of Race Mode's, three right of Configuration's
+    // first). The original ring is wide enough to hide that; the HD ring sits
+    // tight on the button's bezel, so the error shows. Each ring is moved so
+    // its centre lands on the socket of the button drawn under it: the centre
+    // of the HD button image's coverage, remembered from where the button was
+    // last drawn.
+    struct Socket { float x, y, w; };
+    Socket sockets[64] = {};
+    int socket_next = 0;
+    // Screen position of a normalised HD image point, from the primitive's
+    // extreme vertices (sprites and the menus' flat quads map linearly).
+    static bool image_to_screen(const HwVtx* v, int n, float u, float w, float& x, float& y) {
+        int ix0 = 0, ix1 = 0, iy0 = 0, iy1 = 0;
+        for (int i = 1; i < n; i++) {
+            if (v[i].x < v[ix0].x) ix0 = i;
+            if (v[i].x > v[ix1].x) ix1 = i;
+            if (v[i].y < v[iy0].y) iy0 = i;
+            if (v[i].y > v[iy1].y) iy1 = i;
+        }
+        float du = v[ix1].u - v[ix0].u, dv = v[iy1].v - v[iy0].v;
+        if (std::fabs(du) < 1e-6f || std::fabs(dv) < 1e-6f) return false;
+        x = v[ix0].x + (u - v[ix0].u) / du * (v[ix1].x - v[ix0].x);
+        y = v[iy0].y + (w - v[iy0].v) / dv * (v[iy1].y - v[iy0].y);
+        return true;
+    }
+    void align_ring(HwVtx* v, int n, const HdAssets::Hit& h) {
+        float x0 = v[0].x, x1 = v[0].x;
+        for (int i = 1; i < n; i++) { x0 = std::min(x0, v[i].x); x1 = std::max(x1, v[i].x); }
+        float w = x1 - x0, x, y;
+        uint32_t k = (uint32_t)(h.key >> 32);
+        if (k != 0x210c9f54u && k != 0xae746176u) {
+            if (h.transparent && w >= 8.0f && image_to_screen(v, n, h.alpha_c[0], h.alpha_c[1], x, y)) {
+                sockets[socket_next] = {x, y, w};
+                socket_next = (socket_next + 1) % 64;
+            }
+            return;
+        }
+        if (!image_to_screen(v, n, h.luma_c[0], h.luma_c[1], x, y)) return;
+        // the button under it: about its size, its socket within a fifth of the ring's width
+        const Socket* best = nullptr;
+        float bd = w * 0.2f;
+        for (const Socket& s : sockets) {
+            if (s.w < w * 0.6f || s.w > w * 1.4f) continue;
+            float d = std::hypot(s.x - x, s.y - y);
+            if (d < bd) { bd = d; best = &s; }
+        }
+        if (!best) return;
+        for (int i = 0; i < n; i++) { v[i].x += best->x - x; v[i].y += best->y - y; }
+    }
+
     // A textured primitive whose texels come from replaced artwork is drawn
     // from the HD image: uv becomes normalised image coordinates.
     bool push_hd(HwVtx* v, int n, const RState& s, const RECT& sc) {
@@ -612,6 +666,7 @@ public:
             v[i].tex = tex;
             v[i].win = mode;
         }
+        align_ring(v, n, h);
         if (h.side[0] || h.side[1]) add_sides(v, n, s, h);
         if ((h.key >> 32) == 0x462e4ff6ull) {   // the race loading bar on the menu wall
             BarRect& b = bar_rect[y0 >= 256.0f ? 1 : 0];

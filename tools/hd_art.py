@@ -1243,7 +1243,9 @@ def ring(f, size, ref):
     # in their tiles; the redrawn buttons are centred on the fitted socket,
     # so the ring landed ~0.6% of its size right and ~4% low of them (measured
     # in 1080p shots: 64 ring +0.4,+2.5 texels, 48 ring +0.3,+1.7). Pull it
-    # back onto the button.
+    # back onto the button. (The game's offset differs per screen, so the
+    # renderer also snaps each ring's centre onto the button under it:
+    # align_ring in runtime/render_d3d11.cpp.)
     cx -= 0.006 * w
     cy -= 0.038 * h
     col = ref[..., :3][on].mean(0)
