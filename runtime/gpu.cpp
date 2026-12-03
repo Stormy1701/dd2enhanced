@@ -444,6 +444,12 @@ void polyline_word(uint32_t w) {
 
 }  // namespace
 
+// DD2_PRIMLOG file while the current frame is being logged (renderer notes).
+FILE* primlog_now() {
+    if (cur_frame < primlog_frame || cur_frame > primlog_frame + primlog_span) return nullptr;
+    return primlog_file();
+}
+
 void gpu_init() {
     if (const char* e = getenv("DD2_PRIMLOG")) {   // N[,COUNT]: frames N..N+COUNT-1 (default 4)
         primlog_frame = strtoull(e, nullptr, 10);

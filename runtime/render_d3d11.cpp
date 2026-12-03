@@ -15,6 +15,7 @@
 #include "hd_assets.h"
 #include "hud_hd.h"
 #include "pgxp.h"
+FILE* primlog_now();
 #include "render.h"
 #include "rt.h"
 #include "ui.h"
@@ -1518,6 +1519,12 @@ public:
         if (precise && needs_clip(v, s)) {
             HwVtx c[10] = {v[0], v[1], v[2]};
             int n = clip_poly(c, 3, s);
+            if (FILE* lf = primlog_now()) {
+                fprintf(lf, "      clip %d:", n);
+                for (int i = 0; i < 3; i++) fprintf(lf, " in(%.1f,%.1f,%.1f)", v[i].x, v[i].y, v[i].w);
+                for (int i = 0; i < n; i++) fprintf(lf, " (%.1f,%.1f,%.1f uv %.1f,%.1f)", c[i].x, c[i].y, c[i].w, c[i].u, c[i].v);
+                fprintf(lf, " sc %d,%d-%d,%d\n", s.clip_x0, s.clip_y0, s.clip_x1, s.clip_y1);
+            }
             if (!n) return;
             HwVtx t[24];
             int m = 0;

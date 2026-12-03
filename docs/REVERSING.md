@@ -456,9 +456,25 @@ The original body is emitted as `<func>_orig`; the hook wraps it.
   RAM (`mem_w32`, `mem_w16`, and `slow_write` for the extended primitive
   arenas at 0x80A00000) file each one under its packet address, in corner
   order, so the GPU resolves each corner exactly.
-* One road quad under the camera is sometimes not emitted by the game at all
-  for one frame (Chalk Canyon, start of the first lap): the native reference
-  shows the same gap, filled there with what the buffer held before.
+* NCLIP with a corner behind the camera or saturated: the game culls on the
+  sign of MAC0, and its integer corners say nothing there (a behind-camera
+  corner is mirrored through the centre, a saturated one sits at +-1024), so
+  road and wall quads next to the chase camera were culled for single
+  frames and left holes onto the sky. Where the true projections of all
+  three corners are known (`squeezable`), the facing is the sign of the
+  homogeneous determinant: the screen-space area times w0 * w1 * w2, so an
+  odd number of corners behind the camera turns it round.
+* A wall quad the car is scraping along can still go missing for a frame
+  (Chalk Canyon, frame 3825 of the scripted run below): the game does not
+  emit it, and not because of NCLIP. The native reference shows the same gap.
+* Stale ordering tables: the menus clear two 1024-entry tables
+  (0x800AC004 and 0x800AD008); a race clears two of 8704 entries starting at
+  the same address. `ot_cleared` kept the old ranges, so entries 1023 and
+  2048 of the first race table still counted as a table's deepest entry, and
+  every polygon linked there was flagged as backdrop: drawn affine, and with
+  the HD sky dropped altogether. Road and wall quads at those two depths
+  (some way ahead of the car) blinked out on every other frame they crossed
+  them. A newly cleared table now replaces any range it overlaps.
 * The GTE truncates IR1/IR2 before the divide, so its integer result can lie
   up to `1 + h / z` pixels from the true projection: ~1.9 px for the car on
   the car select screen (h = 240, z ~ 280). A fixed 1.5 px sanity limit
@@ -606,7 +622,11 @@ The original body is emitted as `<func>_orig`; the hook wraps it.
   `primlog.txt` (DMA list, ordering-table entry, packet address, words;
   `*` marks a vertex that matches a GTE projection; each polygon is followed
   by a `->` line with the positions, depths and perspective/sky flags it was
-  drawn with).
+  drawn with; a `clip` line follows each triangle cut at the camera plane).
+* Scripted lap of Chalk Canyon for hole hunting: the practice script below
+  with one `right` at Track Select and `cross@2600+4000`, `--shots` every
+  2 frames from 2900; a hole shows the HD sky's flat haze colour in the lower
+  half of the picture. Shot N shows the list logged as frame N - 3.
 * `DD2_POKE=ADDR:VAL:SIZE@F0-F1,...`: write VAL (hex, SIZE 1/2/4) to ADDR on
   every vblank of frames F0..F1, e.g. `80095698:b:2@3700-3702` finishes a
   10-lap race at once. `DD2_HUDLOG=2` also logs every other 2D sprite (size,

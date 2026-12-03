@@ -696,9 +696,24 @@ extern "C" void gte_cmd(CPU* c_, uint32_t op) {
                     (int64_t)g.sxy[2][0] * (g.sxy[0][1] - g.sxy[1][1]);
         // Use precise coordinates when available so backface culling stays
         // stable for sub-pixel triangles.
-        if (g.prec[0].valid && g.prec[1].valid && g.prec[2].valid) {
-            double x0 = g.prec[0].x, y0 = g.prec[0].y, x1 = g.prec[1].x, y1 = g.prec[1].y,
-                   x2 = g.prec[2].x, y2 = g.prec[2].y;
+        const PgxpVert* q = g.prec;
+        if (q[0].gte && q[1].gte && q[2].gte && q[0].squeezable && q[1].squeezable && q[2].squeezable) {
+            // The true projections (record_projection), also where the GTE's
+            // own result saturated. A corner behind the camera projects
+            // mirrored through the centre, which turns the winding round:
+            // the facing is the sign of the homogeneous determinant,
+            // pv * w0 * w1 * w2. The game's integer corners say nothing once
+            // one is saturated or behind the camera, so there the true
+            // facing always decides (road and wall quads next to the chase
+            // camera were culled for a frame, leaving holes onto the sky).
+            double pv = (double)q[0].sx * ((double)q[1].sy - q[2].sy) + (double)q[1].sx * ((double)q[2].sy - q[0].sy) +
+                        (double)q[2].sx * ((double)q[0].sy - q[1].sy);
+            bool odd = false, off = false;
+            for (int i = 0; i < 3; i++) { odd ^= q[i].sw < 0; off |= q[i].alias || !q[i].valid || !(q[i].sw > 0); }
+            if (odd) pv = -pv;
+            if (off ? pv != 0 : ((pv > 0) != (v > 0) && std::fabs(pv) > 0.5)) v = pv > 0 ? 1 : -1;
+        } else if (q[0].valid && q[1].valid && q[2].valid) {
+            double x0 = q[0].x, y0 = q[0].y, x1 = q[1].x, y1 = q[1].y, x2 = q[2].x, y2 = q[2].y;
             double pv = x0 * (y1 - y2) + x1 * (y2 - y0) + x2 * (y0 - y1);
             if ((pv > 0) != (v > 0) && std::fabs(pv) > 0.5) v = pv > 0 ? 1 : -1;
         }

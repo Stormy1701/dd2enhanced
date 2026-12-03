@@ -177,6 +177,13 @@ void ot_cleared(uint32_t top, uint32_t n) {
     r.lo = top - 4 * (n - 1);
     for (auto& o : ot_ranges)
         if (o.lo == r.lo && o.hi == r.hi) return;   // already known
+    // A table cleared over an older one replaces it. The menus' 1024-entry
+    // table starts where a race's 8192-entry one does: left registered, its
+    // last entry (index 1023) still counted as a deepest entry, and every
+    // race polygon linked there was taken for the sky (dropped behind the HD
+    // sky: road and wall quads some way ahead of the car blinked out).
+    for (auto& o : ot_ranges)
+        if (o.lo <= r.hi && r.lo <= o.hi) o = OtRange{};
     ot_ranges[ot_next] = r;
     ot_next = (ot_next + 1) & 3;
 }

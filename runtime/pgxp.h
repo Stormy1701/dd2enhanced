@@ -22,7 +22,7 @@ struct PgxpVert {
     bool gte = false;       // produced by a GTE perspective transform (3D)
     bool alias = false;     // filed under the guard-band squeezed XY (x, y lie off that pixel)
     bool squeezable = false;   // sx, sy, sw: where to draw this point once the game squeezed it
-    float sx = 0, sy = 0, sw = 0;   // true sub-pixel position and depth (in front of the camera)
+    float sx = 0, sy = 0, sw = 0;   // true sub-pixel position and signed depth (mirrored where sw < 0)
     uint32_t seq = 0;       // projection order
 };
 
