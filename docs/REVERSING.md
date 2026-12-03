@@ -438,15 +438,27 @@ The original body is emitted as `<func>_orig`; the hook wraps it.
   one point otherwise take distinct projections in projection order. RTPT's
   FLAG is now judged per vertex for precision: one saturated corner made the
   other two of its RTPT imprecise.
-* Corners behind the camera (z < 0) are left to the game's own drawing
-  (affine, from the GTE's saturated result). Drawn correctly (true
-  projection with the negative depth as w, depth clipping on so the
-  rasterizer cuts at the camera plane) they turned out to be mostly the wall
-  the chase camera swings into when the car hugs it (Track 2's long
-  pit-straight wall): the wall then fills the screen. The game's broken
-  projection of those polygons is what makes the building beyond flicker in
-  and out there, on the PS1 too (the native software reference shows it).
-  Keeping the camera out of the wall would be the real fix.
+* Corners behind the camera (z < 0), and corners whose divide overflowed
+  close to it, keep their true projection with the signed depth as w
+  (`rtp_one` files them as aliases). The renderer clips such polygons on the
+  CPU in homogeneous space (`clip_poly`: w >= 8 and the scissor rectangle
+  plus a few pixels) before drawing them perspective-correct; the GPU itself
+  drops triangles with w < 0 or coordinates far past its guard band, which
+  tore holes in the road and walls under the camera on Chalk Canyon. Depth
+  is not completed across the camera plane (`complete_depth` refuses w <= 0),
+  and a polygon that cannot be drawn in perspective falls back to its integer
+  corners as a whole. The wall the chase camera swings into on Track 2's
+  pit straight can still fill the screen when the car hugs it.
+* Packet association: several corners of a road quad under the camera can
+  all squeeze to the same word (0172ff58), so the screen XY alone cannot say
+  which projection belongs to which corner. After NCLIP/AVSZ, `record_poly`
+  leaves the polygon's corners pending; the next stores of those words into
+  RAM (`mem_w32`, `mem_w16`, and `slow_write` for the extended primitive
+  arenas at 0x80A00000) file each one under its packet address, in corner
+  order, so the GPU resolves each corner exactly.
+* One road quad under the camera is sometimes not emitted by the game at all
+  for one frame (Chalk Canyon, start of the first lap): the native reference
+  shows the same gap, filled there with what the buffer held before.
 * The GTE truncates IR1/IR2 before the divide, so its integer result can lie
   up to `1 + h / z` pixels from the true projection: ~1.9 px for the car on
   the car select screen (h = 240, z ~ 280). A fixed 1.5 px sanity limit

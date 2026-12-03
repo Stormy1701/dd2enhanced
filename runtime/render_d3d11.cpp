@@ -236,6 +236,8 @@ enum Flags : uint32_t {
     F_TEXTURED = 1, F_RAW = 2, F_PASS_OPAQUE = 1 << 3, F_PASS_SEMI = 2 << 3, F_BLIT = 32, F_FILTER = 64, F_FONT = 128, F_HD = 256, F_CLAMP = 512,
 };
 constexpr int BLEND_PREMUL = 5;   // HD text: ONE, INV_SRC_ALPHA
+constexpr float W_SCALE = 4096.0f;   // 3D w as sent to vs_main
+constexpr float NEAR_W = 8.0f;       // view-space depth polygons crossing the camera plane are cut at
 
 struct Batch {
     uint32_t start, count;
@@ -1435,6 +1437,59 @@ public:
 
     // ---- Renderer interface ------------------------------------------------
 
+    // Polygons the GPU will not draw as they come: a corner behind the camera
+    // (w < 0, its position mirrored through the centre), or one so close to
+    // the camera plane that it lies far outside the rasterizer's guard band
+    // (the near road under the chase camera went missing). Clipped here in
+    // clip space, where position (x * w, y * w, w), uv and colour all
+    // interpolate linearly: to w >= NEAR_W and to the drawing area (which
+    // the scissor would cut to anyway).
+    static int clip_poly(HwVtx* p, int n, const RState& s) {
+        for (int i = 0; i < n; i++) { p[i].x *= p[i].w; p[i].y *= p[i].w; }   // homogeneous
+        // planes a * X + b * Y + c * W >= 0
+        float pl[5][3] = {{0, 0, 1}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
+        pl[0][2] = 1;
+        float L = s.clip_x0 - 4.0f, R = s.clip_x1 + 5.0f, T = s.clip_y0 - 4.0f, B = s.clip_y1 + 5.0f;
+        pl[1][2] = -L; pl[2][2] = R; pl[3][2] = -T; pl[4][2] = B;
+        int planes = s.clip_x1 >= s.clip_x0 && s.clip_y1 >= s.clip_y0 ? 5 : 1;
+        HwVtx tmp[10];
+        for (int k = 0; k < planes && n >= 3; k++) {
+            auto f = [&](const HwVtx& q) { return pl[k][0] * q.x + pl[k][1] * q.y + pl[k][2] * q.w - (k == 0 ? NEAR_W : 0.0f); };
+            int m = 0;
+            for (int i = 0; i < n; i++) {
+                const HwVtx& a = p[i];
+                const HwVtx& b = p[(i + 1) % n];
+                float fa = f(a), fb = f(b);
+                if (fa >= 0) tmp[m++] = a;
+                if ((fa >= 0) == (fb >= 0)) continue;
+                float t = fa / (fa - fb);
+                HwVtx c = a;
+                c.x = a.x + t * (b.x - a.x);
+                c.y = a.y + t * (b.y - a.y);
+                c.w = a.w + t * (b.w - a.w);
+                c.u = a.u + t * (b.u - a.u);
+                c.v = a.v + t * (b.v - a.v);
+                uint32_t col = 0;
+                for (int sh = 0; sh < 32; sh += 8) {
+                    float ca = (float)((a.color >> sh) & 255), cb = (float)((b.color >> sh) & 255);
+                    col |= (uint32_t)std::clamp((int)(ca + t * (cb - ca) + 0.5f), 0, 255) << sh;
+                }
+                c.color = col;
+                tmp[m++] = c;
+            }
+            n = m;
+            for (int i = 0; i < n; i++) p[i] = tmp[i];
+        }
+        for (int i = 0; i < n; i++) { p[i].x /= p[i].w; p[i].y /= p[i].w; }
+        return n < 3 ? 0 : n;
+    }
+    bool needs_clip(const HwVtx* v, const RState& s) const {
+        const float G = 1024.0f;   // well inside any guard band at the highest internal resolution
+        for (int i = 0; i < 3; i++)
+            if (v[i].w < NEAR_W || v[i].x < s.clip_x0 - G || v[i].x > s.clip_x1 + G ||
+                v[i].y < s.clip_y0 - G || v[i].y > s.clip_y1 + G) return true;
+        return false;
+    }
     void triangle(const RVtx in[3], const RState& s) override {
         soft->triangle(in, s);
         if (!ok) return;
@@ -1453,18 +1508,30 @@ public:
             bool vp = use_pgxp && r.precise;
             v[i].x = vp ? r.fx : (float)r.x;
             v[i].y = vp ? r.fy : (float)r.y;
-            v[i].w = precise ? std::max(r.w, 1.0f) : 1.0f;
+            v[i].w = !precise ? 1.0f : r.w < 0 ? std::min(r.w, -1.0f) : std::max(r.w, 1.0f);
             v[i].color = s.gouraud ? rgba(r.r, r.g, r.b) : rgba(in[0].r, in[0].g, in[0].b);
             v[i].u = r.u;
             v[i].v = r.v;
             v[i].win = pack_win(s);
             v[i].box = s.uv_u0 | (s.uv_v0 << 8) | (s.uv_u1 << 16) | ((uint32_t)s.uv_v1 << 24);
         }
-        if (precise) {
-            // keep w in a sane range for the rasterizer; relative values matter
-            float mx = std::max({v[0].w, v[1].w, v[2].w});
-            for (auto& x : v) x.w /= mx;
+        if (precise && needs_clip(v, s)) {
+            HwVtx c[10] = {v[0], v[1], v[2]};
+            int n = clip_poly(c, 3, s);
+            if (!n) return;
+            HwVtx t[24];
+            int m = 0;
+            for (int i = 1; i + 1 < n; i++) {   // fan
+                t[m++] = c[0]; t[m++] = c[i]; t[m++] = c[i + 1];
+            }
+            for (int i = 0; i < m; i++) t[i].w /= W_SCALE;
+            gte_prims++;
+            if (g_dma_packet) cands.clear();
+            push_prim(t, m, s);
+            return;
         }
+        if (precise)
+            for (auto& x : v) x.w /= W_SCALE;   // keep w in a sane range for the rasterizer
         if (s.world3d && g_dma_backdrop && sky_hd(s)) return;
         if (s.world3d && s.textured && g_dma_packet && (text_glyph_2d(v, 3, s, s, true) || word_3d(v, s))) return;
         if (s.world3d && pad_picture(v, 3, s, in)) return;

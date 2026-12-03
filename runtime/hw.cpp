@@ -75,6 +75,11 @@ static uint32_t slow_read(uint32_t p, int width) {
 static void slow_write(uint32_t p, uint32_t v, int width) {
     if (p - EXT_RAM_BASE < EXT_RAM_SIZE) {
         memcpy(g_ext_ram + ((p - EXT_RAM_BASE) & ~(uint32_t)(width - 1)), &v, (size_t)width);
+        if (g_pgxp_pending && width >= 2) {   // a packet corner in the extended primitive arenas
+            uint32_t w;
+            memcpy(&w, g_ext_ram + ((p - EXT_RAM_BASE) & ~3u), 4);
+            pgxp_pending_write(p & ~3u, w);
+        }
         return;
     }
     if (p >= 0x1F801000 && p < 0x1F803000) { io_write(p, v, width); return; }

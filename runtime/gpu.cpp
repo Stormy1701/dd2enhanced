@@ -223,6 +223,9 @@ bool complete_depth(RVtx* v, int n) {
     for (int i = 0; i < n; i++) if (v[i].precise) idx[np++] = i;
     if (np == n) return true;
     if (np < 3) return false;
+    // 1/w is not linear across the camera plane (a corner behind it projects
+    // mirrored): no plane to take the depth from.
+    for (int i = 0; i < np; i++) if (!(v[idx[i]].w > 0)) return false;
     const RVtx &a = v[idx[0]], &b = v[idx[1]], &c = v[idx[2]];
     double x1 = b.fx - a.fx, y1 = b.fy - a.fy, x2 = c.fx - a.fx, y2 = c.fy - a.fy;
     double det = x1 * y2 - x2 * y1;
@@ -289,6 +292,17 @@ void draw_polygon() {
     // perspective-correct texturing pulls the texture into streaks that
     // radiate from the horizon.
     s.persp = s.world3d && !g_dma_backdrop && complete_depth(v, verts);
+    // Drawn without depth, a corner behind the camera must not take its
+    // (mirrored) true position: the game's own corners for the whole polygon.
+    if (!s.persp) {
+        bool behind = false;
+        for (int i = 0; i < verts; i++) behind |= v[i].precise && !(v[i].w > 0);
+        if (behind)
+            for (int i = 0; i < verts; i++) {
+                v[i].precise = false;
+                v[i].fx = v[i].x; v[i].fy = v[i].y; v[i].w = 1.0f;
+            }
+    }
     primlog_resolved(v, verts, s.persp);
     if (tex) {
         s.uv_u0 = s.uv_v0 = 255; s.uv_u1 = s.uv_v1 = 0;

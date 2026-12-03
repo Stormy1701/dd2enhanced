@@ -173,12 +173,29 @@ void record_true_otz(double otz_true) {
 inline uint32_t pack_xy(int16_t x, int16_t y) { return (uint16_t)x | ((uint32_t)(uint16_t)y << 16); }
 bool guard_squeeze(int16_t& x, int16_t& y);
 
+// The polygon's corners as the game will store them into its GPU packet
+// (squeezed onto the guard band where they lie past it), each with its
+// projection: the stores file it by packet address (pgxp_addr_store), exact
+// where screen values alone are not. Near the camera all four corners of a
+// road polygon can squeeze onto one point: no screen key tells them apart,
+// and the road under the chase camera went missing.
+struct Pending { uint32_t xy; PgxpVert v; bool used; };
+Pending pend[4];
+int pend_n;
+
+void set_pending(const uint32_t* xy, const PgxpVert* v, int n) {
+    pend_n = n;
+    for (int i = 0; i < n; i++) pend[i] = {xy[i], v[i], false};
+    g_pgxp_pending = n;
+}
+
 // The projections behind SXY0..2 (and, for a quad, the one before) belong to
 // one polygon: record them for the GPU side (pgxp.h).
 void record_poly(bool quad) {
     uint32_t xy[4];
     PgxpVert v[4];
     int n = 0;
+    g_pgxp_pending = pend_n = 0;
     if (quad) { xy[n] = pack_xy(g.sxy_out[0], g.sxy_out[1]); v[n++] = g.prec_out; }
     for (int i = 0; i < 3; i++) { xy[n] = pack_xy(g.sxy[i][0], g.sxy[i][1]); v[n++] = g.prec[i]; }
     for (int i = 0; i < n; i++) if (!v[i].gte) return;
@@ -202,6 +219,7 @@ void record_poly(bool quad) {
         sv[i].valid = sv[i].alias = true;
     }
     if (any) pgxp_poly_record_squeezed(sq, sv, n);
+    set_pending(sq, sv, n);
 }
 
 // The guard-band squeeze of DD2's per-polygon renderers (0x80053E74,
@@ -219,19 +237,18 @@ bool guard_squeeze(int16_t& x, int16_t& y) {
     return true;
 }
 
-// true_x/true_y: the unclamped projection, NAN behind the camera; taken even
-// where the GTE result saturated, as these renderers draw polygons without
-// checking FLAG. Polygons with a corner behind the camera keep the game's
-// own (affine) drawing: they are mostly the wall the chase camera has swung
-// into, and drawn correctly, clipped at the camera plane, that wall filled
-// the screen. The game's broken projection of them is closer to what
-// players expect.
+// true_x/true_y: the unclamped projection (NAN on the camera plane); taken
+// even where the GTE result saturated, as these renderers draw polygons
+// without checking FLAG. A point behind the camera (z < 0) projects mirrored
+// through the centre: drawn with w = z, the polygon is clipped at the camera
+// plane (render_d3d11.cpp), where the game's saturated corners smeared the
+// near wall and road across the screen.
 void record_projection(int16_t ix, int16_t iy, PgxpVert& p, double true_x, double true_y, double z) {
-    p.squeezable = z > 0 && std::fabs(true_x) < 1e6 && std::fabs(true_y) < 1e6;
+    p.squeezable = std::fabs(true_x) < 1e6 && std::fabs(true_y) < 1e6;
     if (p.squeezable) { p.sx = (float)true_x; p.sy = (float)true_y; p.sw = (float)z; }
     p.seq = pgxp_record(ix, iy, p);
     int16_t gx = ix, gy = iy;
-    if (!p.squeezable || !guard_squeeze(gx, gy)) return;
+    if (!p.squeezable || z <= 0 || !guard_squeeze(gx, gy)) return;
     PgxpVert a = p;
     a.x = (float)true_x; a.y = (float)true_y;
     a.w = (float)z;
@@ -319,7 +336,7 @@ void rtp_one(int vi, bool last) {
     double z = (double)m[2] / 4096.0;
     double ofx = g.ofx / 65536.0, ofy = g.ofy / 65536.0;
     double px = NAN, py = NAN;
-    if (z > 0.5 && sf_shift) {
+    if (std::fabs(z) > 0.5 && sf_shift) {
         // Unrounded view-space position (the accumulator keeps 12 fraction bits)
         double inv = (double)g.h / z;
         double ir1 = (double)m[0] / 4096.0, ir2 = (double)m[1] / 4096.0;
@@ -337,6 +354,15 @@ void rtp_one(int vi, bool last) {
         // projection (the car on the car select screen: h / z ~ 0.9).
         p.tol = (float)(1.5 + inv);
         p.valid = std::fabs(px - ix) < p.tol && std::fabs(py - iy) < p.tol;
+    } else if (std::fabs(px) < 1e6 && std::fabs(py) < 1e6) {
+        // Overflowed (divide overflow close to the camera, saturated SX/SY,
+        // or behind it): the integer result the game draws is not this
+        // point's projection, but the true one is known. Filed as an alias
+        // so it is taken at that integer value without the tolerance check
+        // (near walls tore: the corner kept the game's position and got its
+        // depth from the polygon's plane).
+        p.x = (float)px; p.y = (float)py; p.w = (float)z;
+        p.valid = p.alias = true;
     } else {
         p.x = ix; p.y = iy; p.w = 1.0f; p.valid = false;
     }
@@ -455,6 +481,25 @@ void nc(int vi) {
 }
 
 }  // namespace
+
+extern "C" int g_pgxp_pending = 0;   // corners in pend[] (recomp.h)
+
+// A RAM store of one of the pending corners' screen values: most likely the
+// packet word. Equal values (corners squeezed onto one point) go to the
+// corners in order; once all are used a value starts over, as the game may
+// copy the corners somewhere before writing the packet.
+extern "C" void pgxp_pending_write(uint32_t addr, uint32_t value) {
+    int k = -1;
+    for (int i = 0; i < pend_n; i++)
+        if (pend[i].xy == value && !pend[i].used) { k = i; break; }
+    if (k < 0) {
+        for (int i = 0; i < pend_n; i++)
+            if (pend[i].xy == value) { pend[i].used = false; if (k < 0) k = i; }
+        if (k < 0) return;
+    }
+    pend[k].used = true;
+    pgxp_addr_store(addr, value, pend[k].v);
+}
 
 // ------------------------------------------------------------------ register access
 

@@ -48,6 +48,10 @@ void mem_write8_slow(uint32_t phys, uint32_t v);
 void mem_write16_slow(uint32_t phys, uint32_t v);
 void mem_write32_slow(uint32_t phys, uint32_t v);
 #define pgxp_mem_write(p) ((void)0)  /* PGXP uses a per-frame value cache instead */
+/* Geometry correction (pgxp.h): corners of the polygon the GTE just handled,
+   waiting for the game to store them into its GPU packet. */
+extern int g_pgxp_pending;
+void pgxp_pending_write(uint32_t addr, uint32_t value);
 
 static inline uint32_t mem_r8(uint32_t a) {
     uint32_t p = a & 0x1FFFFFFF;
@@ -88,13 +92,24 @@ static inline void mem_w8(uint32_t a, uint32_t v) {
 static inline void mem_w16(uint32_t a, uint32_t v) {
     uint32_t p = a & 0x1FFFFFFF;
     uint16_t x = (uint16_t)v;
-    if (p < 0x800000) { WATCH(p & 0x1FFFFE, v, 2); if (!g_isolate_cache) { memcpy(g_ram + (p & 0x1FFFFE), &x, 2); pgxp_mem_write(p & 0x1FFFFC); } return; }
+    if (p < 0x800000) {
+        WATCH(p & 0x1FFFFE, v, 2);
+        if (!g_isolate_cache) {
+            memcpy(g_ram + (p & 0x1FFFFE), &x, 2);
+            if (g_pgxp_pending) {   /* x and y of a packet corner stored as halves */
+                uint32_t w;
+                memcpy(&w, g_ram + (p & 0x1FFFFC), 4);
+                pgxp_pending_write(p & 0x1FFFFC, w);
+            }
+        }
+        return;
+    }
     if ((p & 0xFFFFFC00) == 0x1F800000) { memcpy(g_scratch + (p & 0x3FE), &x, 2); return; }
     mem_write16_slow(p, v);
 }
 static inline void mem_w32(uint32_t a, uint32_t v) {
     uint32_t p = a & 0x1FFFFFFF;
-    if (p < 0x800000) { WATCH(p & 0x1FFFFC, v, 4); if (!g_isolate_cache) { memcpy(g_ram + (p & 0x1FFFFC), &v, 4); pgxp_mem_write(p & 0x1FFFFC); } return; }
+    if (p < 0x800000) { WATCH(p & 0x1FFFFC, v, 4); if (!g_isolate_cache) { memcpy(g_ram + (p & 0x1FFFFC), &v, 4); if (g_pgxp_pending) pgxp_pending_write(p & 0x1FFFFC, v); } return; }
     if ((p & 0xFFFFFC00) == 0x1F800000) { memcpy(g_scratch + (p & 0x3FC), &v, 4); return; }
     mem_write32_slow(p, v);
 }
